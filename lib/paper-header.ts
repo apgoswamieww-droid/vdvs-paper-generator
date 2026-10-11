@@ -105,7 +105,7 @@ export type HeaderRow = HeaderCellsRow | HeaderDividerRow | HeaderMetaGridRow;
 //  React preview canvas and the Puppeteer PDF HTML.
 // ------------------------------------------------------------
 
-export type HeaderBlockKind = "branding" | "identity" | "metaGrid";
+export type HeaderBlockKind = "branding" | "identity" | "metaGrid" | "vidyadhishTable";
 
 export type HeaderBlockBase = {
   id: string;
@@ -150,7 +150,17 @@ export type HeaderMetaGridBlock = HeaderBlockBase & {
   color: string; // hex
 };
 
-export type HeaderBlock = HeaderBrandingBlock | HeaderIdentityBlock | HeaderMetaGridBlock;
+export type HeaderVidyadhishTableBlock = HeaderBlockBase & {
+  kind: "vidyadhishTable";
+  schoolName: string;
+  examType: string;
+  session: string;
+  batch: string;
+  testType: string;
+  medium: string;
+};
+
+export type HeaderBlock = HeaderBrandingBlock | HeaderIdentityBlock | HeaderMetaGridBlock | HeaderVidyadhishTableBlock;
 
 export type HeaderCanvasLayout = {
   version: 2;
@@ -687,6 +697,18 @@ function normalizeCanvasBlock(raw: unknown): HeaderBlock | null {
       showTotalMarks: bool(o.showTotalMarks, true),
       showSubject: bool(o.showSubject, false),
       color: color(o.color),
+    };
+  }
+  if (o.kind === "vidyadhishTable") {
+    return {
+      ...base,
+      kind: "vidyadhishTable",
+      schoolName: typeof o.schoolName === "string" ? o.schoolName : "VIDYADHISH VIDYASANKUL",
+      examType: typeof o.examType === "string" ? o.examType : "NEET",
+      session: typeof o.session === "string" ? o.session : "(Academic Session : 2026 - 2027)",
+      batch: typeof o.batch === "string" ? o.batch : "RAGHAV",
+      testType: typeof o.testType === "string" ? o.testType : "MINOR-6",
+      medium: typeof o.medium === "string" ? o.medium : "GUJARATI MEDIUM",
     };
   }
   return null;
@@ -1258,6 +1280,38 @@ function headerBlockToHTML(block: HeaderBlock, ctx: HeaderTokenContext, logoUrl:
         ).replace(/\n/g, "<br/>")}</div>`
       : "";
     return `<div style="${base}">${name}${address}</div>`;
+  }
+
+  if (block.kind === "vidyadhishTable") {
+    const tableStyle = `width:100%;border-collapse:collapse;border:2px solid #000;font-family:Arial,sans-serif;font-weight:bold;text-align:center;`;
+    const tdStyle = `border:1px solid #000;padding:4px;vertical-align:middle;`;
+    const tdDark = `border:1px solid #000;padding:4px;background-color:#000;color:#fff;vertical-align:middle;`;
+    const tdGrey = `border:1px solid #000;padding:4px;background-color:#ccc;color:#000;vertical-align:middle;`;
+    
+    const schoolNameStyle = `color:#4a154b;font-size:18pt;text-transform:uppercase;font-family:'Times New Roman',Times,serif;line-height:1;`; // Deep purple/red
+
+    return `<div style="${base}">
+      <table style="${tableStyle}">
+        <tr>
+          <td style="${tdStyle}width:20%;font-size:10pt;">Time: ${escapeHTML(ctx.duration || "3 hrs.")}</td>
+          <td style="${tdStyle}width:60%;${schoolNameStyle}">${escapeHTML(block.schoolName)}</td>
+          <td style="${tdStyle}width:20%;font-size:10pt;">${escapeHTML(block.examType)}</td>
+        </tr>
+        <tr>
+          <td style="${tdDark}font-size:10pt;">Max. Marks : ${escapeHTML(ctx.totalMarks)}</td>
+          <td style="${tdStyle}font-size:14pt;">${escapeHTML(block.session)}</td>
+          <td style="${tdDark}font-size:10pt;">${escapeHTML(ctx.date)}</td>
+        </tr>
+        <tr>
+          <td style="${tdGrey}font-size:10pt;">BATCH : ${escapeHTML(block.batch)}</td>
+          <td style="${tdDark}font-size:10pt;">CLASS : ${escapeHTML(ctx.className || "B1, B2")}</td>
+          <td style="${tdGrey}font-size:10pt;">TEST TYPE : ${escapeHTML(block.testType)}</td>
+        </tr>
+        <tr>
+          <td colspan="3" style="${tdStyle}font-size:16pt;padding:6px;">${escapeHTML(block.medium)}</td>
+        </tr>
+      </table>
+    </div>`;
   }
 
   const cells = headerMetaGridCells(block, ctx);

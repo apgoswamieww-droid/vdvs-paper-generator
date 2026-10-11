@@ -12,6 +12,7 @@ import {
   listQuestions,
   deleteQuestion,
   assignQuestionTeacher,
+  bulkAssignQuestionTeacher,
   type QuestionListDTO,
   type TaxonomyNode,
 } from "./actions";
@@ -137,6 +138,11 @@ export function QuestionsClient({
   const [assignTarget, setAssignTarget] = useState<QuestionListDTO | null>(null);
   const [assignTeacherId, setAssignTeacherId] = useState("");
   const [assignPending, setAssignPending] = useState(false);
+
+  // Bulk Assign dialog state (admins only)
+  const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
+  const [bulkAssignTeacherId, setBulkAssignTeacherId] = useState("");
+  const [bulkAssignPending, setBulkAssignPending] = useState(false);
 
   const fetchPage = useCallback((f: Filters) => {
     startTransition(async () => {
@@ -419,6 +425,17 @@ export function QuestionsClient({
               <X className="h-3.5 w-3.5" />
               Reset
             </Button>
+            {isAdmin && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setBulkAssignOpen(true)}
+                className="gap-1 text-primary border-primary/20 hover:bg-primary/10 ml-auto"
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                Bulk Assign
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -734,6 +751,52 @@ export function QuestionsClient({
             <Button disabled={assignPending || !assignTeacherId} onClick={onAssign} className="gap-1.5">
               <UserCheck className="h-4 w-4" />
               {assignPending ? "Assigning…" : "Assign"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={bulkAssignOpen}
+        onOpenChange={(o) => !o && setBulkAssignOpen(false)}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Bulk Assign Unassigned</DialogTitle>
+            <DialogDescription>
+              Assign all unassigned AI questions that match your current filters to a specific teacher for verification.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <SelectFilter
+              placeholder="Select a teacher…"
+              value={bulkAssignTeacherId || null}
+              onChange={(v) => setBulkAssignTeacherId(v ?? "")}
+              items={teachers.map((t) => ({ value: t.id, label: t.name }))}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={bulkAssignPending} onClick={() => setBulkAssignOpen(false)}>
+              Cancel
+            </Button>
+            <Button disabled={bulkAssignPending || !bulkAssignTeacherId} onClick={async () => {
+              setBulkAssignPending(true);
+              try {
+                const res = await bulkAssignQuestionTeacher(filters, bulkAssignTeacherId);
+                showResultToast(res, { successMessage: "Questions bulk assigned.", errorMessage: "Could not bulk assign." });
+                if (res.success) {
+                  setBulkAssignOpen(false);
+                  setBulkAssignTeacherId("");
+                  refetch();
+                }
+              } catch {
+                showErrorToast();
+              } finally {
+                setBulkAssignPending(false);
+              }
+            }} className="gap-1.5">
+              <UserCheck className="h-4 w-4" />
+              {bulkAssignPending ? "Assigning…" : "Assign"}
             </Button>
           </DialogFooter>
         </DialogContent>

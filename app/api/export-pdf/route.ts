@@ -383,12 +383,6 @@ function buildPaperHTML(
 
     sectionsHTML += `
       <div class="section">
-        <div class="section-header">
-          <h3>${escapeHTML(section.title)}</h3>
-          <span class="section-marks">(${section.totalMarks} marks${
-            section.negativeMarks ? ` · −${section.negativeMarks} per wrong` : ""
-          })</span>
-        </div>
         ${displaySectionInstructions(section.instructions) ? `<p class="section-instructions">${escapeHTML(displaySectionInstructions(section.instructions) ?? "")}</p>` : ""}
         <div class="section-questions">
           ${questionsHTML}
@@ -1286,9 +1280,8 @@ function buildOmrBody(paper: PaperForExport, markAnswers: boolean): string {
 
   const headHTML = `
     <div class="omr-head">
-      <div class="omr-school">${escapeHTML(paper.school?.name ?? "")}</div>
-      <div class="omr-title">${escapeHTML(paper.title)}</div>
-      <div class="omr-sub">${subParts.join(" &middot; ")}</div>
+      <div class="omr-title">OMR Answer Sheet</div>
+      ${markAnswers ? '<div class="omr-sub"><span class="omr-master">MASTER COPY — answers filled</span></div>' : ""}
     </div>
 
     <div class="omr-fields">
@@ -1365,7 +1358,6 @@ function buildOmrBody(paper: PaperForExport, markAnswers: boolean): string {
 
     groups.push(`
       <div class="omr-group">
-        <div class="omr-group-head">${escapeHTML(section.title)} &middot; ${section.totalMarks} marks</div>
         ${rows.join("")}
       </div>`);
   }

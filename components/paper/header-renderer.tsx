@@ -24,6 +24,7 @@ import {
   type HeaderContent,
   type HeaderIdentityBlock,
   type HeaderMetaGridBlock,
+  type HeaderVidyadhishTableBlock,
   type HeaderTokenContext,
 } from "@/lib/paper-header";
 
@@ -233,6 +234,14 @@ export function HeaderBlockView({
     );
   }
 
+  if (block.kind === "vidyadhishTable") {
+    return (
+      <div style={baseStyle}>
+        <BlockVidyadhishTable block={block} context={context} />
+      </div>
+    );
+  }
+
   return <BlockMetaGrid block={block} context={context} style={baseStyle} />;
 }
 
@@ -348,5 +357,54 @@ function BlockMetaGrid({
         ))}
       </div>
     </div>
+  );
+}
+
+function BlockVidyadhishTable({
+  block,
+  context,
+}: {
+  block: HeaderVidyadhishTableBlock;
+  context: HeaderTokenContext;
+}) {
+  return (
+    <table className="w-full border-collapse border-2 border-black text-center font-sans font-bold leading-tight text-black">
+      <tbody>
+        <tr>
+          <td className="w-[20%] border border-black p-1 text-[10px]">
+            Time: {context.duration || "3 hrs."}
+          </td>
+          <td className="w-[60%] border border-black p-1 font-serif text-[18px] uppercase tracking-wide text-[#4a154b]">
+            {block.schoolName}
+          </td>
+          <td className="w-[20%] border border-black p-1 text-[10px]">{block.examType}</td>
+        </tr>
+        <tr>
+          <td className="border border-black bg-black p-1 text-[10px] text-white">
+            Max. Marks : {context.totalMarks}
+          </td>
+          <td className="border border-black p-1 text-[14px]">{block.session}</td>
+          <td className="border border-black bg-black p-1 text-[10px] text-white">
+            {context.date}
+          </td>
+        </tr>
+        <tr>
+          <td className="border border-black bg-gray-300 p-1 text-[10px] text-black">
+            BATCH : {block.batch}
+          </td>
+          <td className="border border-black bg-black p-1 text-[10px] text-white">
+            CLASS : {context.className || "B1, B2"}
+          </td>
+          <td className="border border-black bg-gray-300 p-1 text-[10px] text-black">
+            TEST TYPE : {block.testType}
+          </td>
+        </tr>
+        <tr>
+          <td colSpan={3} className="border border-black p-1.5 text-[16px]">
+            {block.medium}
+          </td>
+        </tr>
+      </tbody>
+    </table>
   );
 }

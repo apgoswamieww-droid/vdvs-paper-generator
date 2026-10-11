@@ -5,7 +5,7 @@
 //  Supports Manual mode (question picker) and Blueprint mode (auto-gen)
 // ============================================================
 
-import { useState, useTransition, useCallback, useMemo } from "react";
+import { useState, useTransition, useCallback, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,11 +24,13 @@ import { HeaderRenderer } from "@/components/paper/header-renderer";
 import { Repeat2, Settings, Trash2, Languages } from "lucide-react";
 import { PageSettingsEditor } from "@/components/paper/page-settings-editor";
 import { PaperPreview } from "@/components/paper/paper-preview";
+import { PresetManualUI } from "@/components/paper/preset-manual-ui";
 import { ReplaceQuestionDialog } from "@/components/paper/replace-question-dialog";
 import {
   getQuestionsByIds,
   getTranslationMap,
   listQuestions,
+  getAvailableQuestionCount,
   type TaxonomyNode,
   type QuestionListDTO,
 } from "../../questions/actions";
@@ -64,6 +66,7 @@ interface SectionDraft {
   /** Marks deducted per wrong answer ("" = no negative marking). */
   negativeMarks: string;
   questionIds: string[];
+  questionType?: string;
 }
 
 interface BlueprintRuleDraft {
@@ -145,6 +148,53 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
   // ── Exam pattern template (JEE / NEET / GUJCET / CMAT …) ──
   const [presetId, setPresetId] = useState("");
   const [presetPending, startPresetTransition] = useTransition();
+
+  // ---- Wizard State ----
+  const [wizardStep, setWizardStep] = useState<"examSelection" | "examConfig" | "builder">("examSelection");
+  const [wizardPresetId, setWizardPresetId] = useState<string>("");
+  const [wizardLanguages, setWizardLanguages] = useState<string[]>([]);
+  const [availableDbCount, setAvailableDbCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getAvailableQuestionCount(wizardLanguages).then(count => {
+      if (active) setAvailableDbCount(count);
+    });
+    return () => { active = false; };
+  }, [wizardLanguages]);
+
+  function handleStartCustom() {
+    setPresetId("");
+    setTitle("");
+    setDuration("");
+    setTotalMarks("");
+    setPassingMarks("");
+    setDescription("");
+    setInstructions(paperDefaults.defaultInstructions);
+    setHeaderTemplateId("");
+    setWizardLanguages([]);
+    setWizardPresetId("");
+    setMode("manual");
+    setQMedium("");
+    setBpMedium("");
+    
+    const newSecId = newSectionId();
+    setSections([{ id: newSecId, title: "Section A", instructions: "", negativeMarks: "", questionIds: [] }]);
+    setActiveSectionId(newSecId);
+    
+    setRules([{
+      id: newRuleId(),
+      chapterId: "",
+      chapterName: "",
+      questionType: "MCQ",
+      count: 2,
+      marksEach: 1,
+      negativeMarks: 0,
+      difficultyDistribution: { easy: 0, medium: 100, hard: 0 },
+    }]);
+
+    setWizardStep("builder");
+  }
 
   // ---- Manual Mode State ----
   const [sections, setSections] = useState<SectionDraft[]>([
@@ -236,20 +286,24 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
 
   // ---- Question Search ----
   const searchQuestions = useCallback(
-    (page = 1) => {
+    (page = 1, overrides?: { subjectId?: string; chapterId?: string }) => {
       startSearchTransition(async () => {
         const filters: Record<string, unknown> = {
           page,
           pageSize: 15,
-          // Only reviewed questions may enter a paper. Bulk imports land
-          // PENDING, so without this an unreviewed question could reach an
-          // exam the moment it was uploaded.
           status: ["APPROVED"],
         };
+        if (wizardLanguages.length > 1) filters.bilingualOnly = true;
+        
         if (qSearch) filters.search = qSearch;
         if (qMedium) filters.medium = qMedium;
-        if (qSubjectId) filters.subjectId = qSubjectId;
-        if (qChapterId) filters.chapterId = qChapterId;
+        
+        const effectiveSubjectId = overrides?.subjectId !== undefined ? overrides.subjectId : qSubjectId;
+        if (effectiveSubjectId) filters.subjectId = effectiveSubjectId;
+        
+        const effectiveChapterId = overrides?.chapterId !== undefined ? overrides.chapterId : qChapterId;
+        if (effectiveChapterId) filters.chapterId = effectiveChapterId;
+        
         if (qType) filters.questionType = qType;
         if (qDifficulty) filters.difficulty = qDifficulty;
 
@@ -335,6 +389,37 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
           : s
       )
     );
+  }
+
+  function togglePresetQuestion(question: QuestionListDTO) {
+    const isSelected = sections.some((s) => s.questionIds.includes(question.id));
+    if (isSelected) {
+      setSections((prev) =>
+        prev.map((s) => ({
+          ...s,
+          questionIds: s.questionIds.filter((id) => id !== question.id),
+        }))
+      );
+    } else {
+      let targetSection = sections.find(
+        (s) => s.title.startsWith(question.subject?.name || "") && s.questionType === question.questionType
+      );
+      if (!targetSection) {
+        targetSection = sections.find((s) => s.title.startsWith(question.subject?.name || ""));
+      }
+      if (!targetSection) {
+        toast.error(`No matching section found for ${question.subject?.name || "the subject"}`);
+        return;
+      }
+      setSections((prev) =>
+        prev.map((s) =>
+          s.id === targetSection!.id
+            ? { ...s, questionIds: [...s.questionIds, question.id] }
+            : s
+        )
+      );
+      ensureQuestionDetails([question.id]);
+    }
   }
 
   function applyReplacement(replacement: QuestionListDTO) {
@@ -471,6 +556,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
               instructions: s.instructions ?? "",
               negativeMarks: s.negativeMarks ? String(s.negativeMarks) : "",
               questionIds: [],
+              questionType: s.questionType,
             }));
             setSections(next);
             setActiveSectionId(next[0]?.id ?? "");
@@ -541,6 +627,41 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
       const fd = new FormData();
       fd.append("payload", JSON.stringify(payload));
       result = await createManualPaper(null, fd);
+
+      if (result.success && wizardLanguages.length > 1) {
+        try {
+          const ids = sections.flatMap((s) => s.questionIds);
+          const map = await getTranslationMap(ids);
+          const targetMediumName = swapTarget === "GUJARATI" ? "Gujarati" : "English";
+
+          const secondaryPayload = {
+            ...baseMeta,
+            title: `${title} (${targetMediumName})`,
+            generationMode: "MANUAL" as const,
+            subjectId: subjectId || undefined,
+            sections: sections.map((s) => ({
+              title: s.title,
+              instructions: s.instructions || undefined,
+              negativeMarks: s.negativeMarks ? Number(s.negativeMarks) : undefined,
+              questionIds: s.questionIds.map((id) => {
+                const current = questionDetails[id];
+                if (current?.medium === swapTarget) return id;
+                const partner = map[id];
+                if (partner && partner.medium === swapTarget) return partner.id;
+                return id;
+              }),
+            })),
+          };
+          const secondaryFd = new FormData();
+          secondaryFd.append("payload", JSON.stringify(secondaryPayload));
+
+          await createManualPaper(null, secondaryFd);
+          toast.success(`Generated a separate ${targetMediumName} version.`);
+        } catch (e) {
+          console.error("Failed to generate secondary paper", e);
+          toast.error("Failed to generate the translated copy.");
+        }
+      }
     } else {
       const payload = {
         ...baseMeta,
@@ -573,10 +694,171 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
   const bpComputedTotal = rules.reduce((sum, r) => sum + r.count * r.marksEach, 0);
 
   // ---- Render ----
+  if (wizardStep === "examSelection") {
+    return (
+      <div className="space-y-6 max-w-4xl mx-auto py-8">
+        <Button 
+          variant="ghost" 
+          className="-ml-4 text-muted-foreground hover:text-foreground block" 
+          onClick={() => router.push("/dashboard/papers")}
+        >
+          ← Back to Papers
+        </Button>
+        <div>
+          <h2 className="text-2xl font-bold text-foreground">Select Exam Type</h2>
+          <p className="text-muted-foreground mt-1">Choose an exam pattern to start with, or start from scratch.</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {EXAM_PRESETS.map((preset) => (
+            <Card 
+              key={preset.id} 
+              className="cursor-pointer hover:border-primary transition-colors"
+              onClick={() => {
+                setWizardPresetId(preset.id);
+                setWizardStep("examConfig");
+              }}
+            >
+              <CardHeader>
+                <CardTitle>{preset.name}</CardTitle>
+                <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{preset.fullName}</p>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-slate-500">{preset.note}</p>
+              </CardContent>
+            </Card>
+          ))}
+          <Card 
+            className="cursor-pointer hover:border-primary transition-colors border-dashed bg-muted/20"
+            onClick={handleStartCustom}
+          >
+            <CardHeader>
+              <CardTitle>Custom</CardTitle>
+              <p className="text-xs text-muted-foreground mt-1">Start from scratch</p>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-slate-500">Build your own paper structure manually or with your own blueprint rules.</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  if (wizardStep === "examConfig") {
+    const selectedPreset = EXAM_PRESETS.find(p => p.id === wizardPresetId);
+    const totalQ = selectedPreset?.sections.reduce((n, s) => n + s.count, 0) || 0;
+    
+    return (
+      <div className="space-y-8 max-w-2xl mx-auto py-8">
+        <div>
+          <h2 className="text-2xl font-bold text-foreground">{selectedPreset?.name} Configuration</h2>
+          <p className="text-muted-foreground mt-1">Configure language and generation mode.</p>
+          {selectedPreset && (
+              <div className="mt-4 flex flex-wrap gap-3">
+                <div className="inline-flex px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-md text-sm font-medium text-primary">
+                  Required by Preset: {totalQ}
+                </div>
+                {availableDbCount !== null && (
+                  <div className="inline-flex px-3 py-1.5 bg-indigo-500/10 border border-indigo-500/20 rounded-md text-sm font-medium text-indigo-600 dark:text-indigo-400">
+                    Total Available in DB: {availableDbCount}
+                  </div>
+                )}
+              </div>
+            )}
+        </div>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Step 1: Select Language(s)</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex gap-6">
+              {["ENGLISH", "GUJARATI"].map((lang) => (
+                <label key={lang} className="flex items-center gap-2 cursor-pointer">
+                  <Checkbox 
+                    checked={wizardLanguages.includes(lang)}
+                    onCheckedChange={(checked) => {
+                      if (checked) {
+                        setWizardLanguages(prev => [...prev, lang]);
+                      } else {
+                        setWizardLanguages(prev => prev.filter(l => l !== lang));
+                      }
+                    }}
+                  />
+                  <span>{lang === "ENGLISH" ? "English" : "Gujarati"}</span>
+                </label>
+              ))}
+            </div>
+            {wizardLanguages.includes("ENGLISH") && wizardLanguages.includes("GUJARATI") && (
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-md text-sm text-amber-700">
+                <p>You are selecting multi language feature, it means the only question will be visible to you that is available in selected language.</p>
+                <p className="mt-1 text-xs opacity-80">તમે બહુવિધ ભાષા સુવિધા પસંદ કરી રહ્યા છો, તેનો અર્થ એ છે કે તમને ફક્ત તે જ પ્રશ્નો દેખાશે જે પસંદ કરેલ બંને ભાષામાં ઉપલબ્ધ છે.</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Step 2: Select Generation Mode</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Button 
+              variant="outline" 
+              className="h-auto flex-col items-start p-4 gap-2 text-left"
+              onClick={() => {
+                if (selectedPreset) applyExamPreset(selectedPreset);
+                if (wizardLanguages.includes("ENGLISH")) setQMedium("ENGLISH");
+                else if (wizardLanguages.length > 0) setQMedium(wizardLanguages[0]);
+                setMode("manual");
+                setWizardStep("builder");
+              }}
+            >
+              <div className="font-semibold text-base">Manual</div>
+              <div className="text-xs text-muted-foreground whitespace-normal">
+                Select questions according to your choice from the question bank.
+              </div>
+            </Button>
+
+            <Button 
+              variant="outline" 
+              className="h-auto flex-col items-start p-4 gap-2 text-left"
+              onClick={() => {
+                if (selectedPreset) applyExamPreset(selectedPreset);
+                if (wizardLanguages.includes("ENGLISH")) setBpMedium("ENGLISH");
+                else if (wizardLanguages.length > 0) setBpMedium(wizardLanguages[0]);
+                setMode("blueprint");
+                setWizardStep("builder");
+              }}
+            >
+              <div className="font-semibold text-base">Random</div>
+              <div className="text-xs text-muted-foreground whitespace-normal">
+                Just select the number of questions & automatically create the paper.
+              </div>
+            </Button>
+          </CardContent>
+        </Card>
+        
+        <Button variant="ghost" onClick={() => setWizardStep("examSelection")}>
+          ← Back
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_360px]">
-      {/* Left: Main content */}
-      <div className="space-y-6">
+    <div className="space-y-4">
+      <Button 
+        variant="ghost" 
+        className="-ml-4 text-muted-foreground hover:text-foreground" 
+        onClick={() => setWizardStep("examSelection")}
+      >
+        ← Back to Exam Selection
+      </Button>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_360px]">
+        {/* Left: Main content */}
+        <div className="space-y-6">
         {/* Error display */}
         {actionState && !actionState.success && (
           <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
@@ -694,6 +976,31 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
 
           {/* ============ MANUAL MODE ============ */}
           <TabsContent value="manual" className="space-y-4 mt-4">
+            {presetId ? (
+              <PresetManualUI
+                preset={EXAM_PRESETS.find(p => p.id === presetId)!}
+                sections={sections}
+                toggleQuestion={togglePresetQuestion}
+                taxonomy={taxonomy}
+                questionDetails={questionDetails}
+                qMedium={qMedium}
+                setQMedium={setQMedium}
+                qSubjectId={qSubjectId}
+                setQSubjectId={setQSubjectId}
+                qChapterId={qChapterId}
+                setQChapterId={setQChapterId}
+                qType={qType}
+                setQType={setQType}
+                qDifficulty={qDifficulty}
+                setQDifficulty={setQDifficulty}
+                searchQuestions={searchQuestions}
+                questionResults={questionResults}
+                questionTotal={questionTotal}
+                questionPage={questionPage}
+                isSearching={isSearching}
+              />
+            ) : (
+              <>
             {/* Section Tabs */}
             <Card>
               <CardHeader className="pb-3">
@@ -1041,6 +1348,8 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
                 )}
               </CardContent>
             </Card>
+            </>
+            )}
           </TabsContent>
 
           {/* ============ BLUEPRINT MODE ============ */}
@@ -1445,5 +1754,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
         onSelect={applyReplacement}
       />
     </div>
+    </div>
   );
 }
+

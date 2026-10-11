@@ -86,6 +86,7 @@ const BLOCK_LABEL: Record<HeaderBlock["kind"], string> = {
   branding: "Logo & Branding",
   identity: "Name & Address",
   metaGrid: "Meta box",
+  vidyadhishTable: "Strict Table",
 };
 
 const ALIGN_SHORT = { left: "L", center: "C", right: "R" } as const;
@@ -161,6 +162,18 @@ export function HeaderBuilderCanvas({
               addressText: "{{schoolAddress}}  •  {{schoolPhone}}",
               fontSize: 18,
               color: "#02015c",
+            }
+          : kind === "vidyadhishTable"
+          ? {
+              ...base,
+              kind,
+              w: 100, // Make it full width by default
+              schoolName: "VIDYADHISH VIDYASANKUL",
+              examType: "NEET",
+              session: "(Academic Session : 2026 - 2027)",
+              batch: "RAGHAV",
+              testType: "MINOR-6",
+              medium: "GUJARATI MEDIUM",
             }
           : {
               ...base,
@@ -251,224 +264,201 @@ export function HeaderBuilderCanvas({
 
   return (
     <DndContext sensors={sensors} onDragMove={onDragMove} onDragEnd={onDragEnd}>
-      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-100">
-        {/* ── toolbar ── */}
-        <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-3 py-2">
-          <div className="flex items-center gap-1.5">
-            <PenLine className="h-3.5 w-3.5 text-zinc-400" />
-            <span className="text-xs font-semibold">Header Designer</span>
-          </div>
-          <div className="flex items-center gap-1 rounded-lg bg-zinc-900 p-0.5">
-            {(["design", "preview"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMode(m)}
-                className={cn(
-                  "flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium capitalize transition",
-                  mode === m ? "bg-zinc-700 text-white" : "text-zinc-400 hover:text-zinc-200"
-                )}
-              >
-                {m === "design" ? <PenLine className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                {m}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ── canvas ── */}
-        <div
-          ref={canvasWrapRef}
-          className={cn(
-            "overflow-x-auto px-4 py-4",
-            mode === "design" ? "bg-zinc-950" : "bg-zinc-900"
-          )}
-          onClick={() => setSelectedId(null)}
-        >
-          <div
-            className="relative mx-auto w-full max-w-[560px] touch-none rounded bg-white shadow-[0_0_0_1px_#3f3f46,0_8px_24px_rgba(0,0,0,0.5)]"
-            style={{ height: mode === "design" ? layout.height + 48 : layout.height }}
-          >
-            {mode === "design" ? (
-              layout.blocks
-                .filter((b) => b.visible)
-                .map((block) => (
-                  <DesignBlock
-                    key={block.id}
-                    block={block}
-                    selected={block.id === selectedId}
-                    context={context}
-                    logoUrl={logoUrl}
-                    onSelect={(id) => setSelectedId(id)}
-                    onRemove={removeBlock}
-                    onBeginResize={beginResize}
-                    onMoveResize={moveResize}
-                    onEndResize={endResize}
-                  />
-                ))
-            ) : (
-              <HeaderRenderer config={{ rows: [], canvas: layout }} context={context} logoUrl={logoUrl} />
-            )}
-
-            {mode === "design" && layout.blocks.filter((b) => b.visible).length === 0 && (
-              <div className="absolute inset-0 flex items-center justify-center text-xs text-zinc-400">
-                Drop a block from the “Add” row below to start.
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ── add blocks ── */}
-        <div className="grid grid-cols-3 gap-2 border-t border-zinc-800 px-3 py-2.5">
-          <AddBlockButton
-            icon={<ImageIcon className="h-3.5 w-3.5" />}
-            label="A · Logo"
-            disabled={layout.blocks.length >= CANVAS_LIMITS.maxBlocks}
-            onClick={() => addBlock("branding")}
-          />
-          <AddBlockButton
-            icon={<TextIcon className="h-3.5 w-3.5" />}
-            label="B · Name"
-            disabled={layout.blocks.length >= CANVAS_LIMITS.maxBlocks}
-            onClick={() => addBlock("identity")}
-          />
-          <AddBlockButton
-            icon={<LayoutGrid className="h-3.5 w-3.5" />}
-            label="C · Meta"
-            disabled={layout.blocks.length >= CANVAS_LIMITS.maxBlocks}
-            onClick={() => addBlock("metaGrid")}
-          />
-        </div>
-
-        {/* ── properties ── */}
-        <div className="space-y-3 border-t border-zinc-800 px-3 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <Label className="text-[11px] text-zinc-500">Canvas height (px)</Label>
-            <Input
-              type="number"
-              min={CANVAS_LIMITS.heightMin}
-              max={CANVAS_LIMITS.heightMax}
-              value={layout.height}
-              onChange={(e) =>
-                patchLayout({
-                  height: clamp(
-                    Number(e.target.value),
-                    CANVAS_LIMITS.heightMin,
-                    CANVAS_LIMITS.heightMax
-                  ),
-                })
-              }
-              className="h-7 w-20 text-xs"
-            />
-          </div>
-
-          {selected ? (
-            <BlockProperties
-              block={selected}
-              logoUrl={logoUrl}
-              onPatch={patchBlock}
-            />
-          ) : (
-            <p className="py-1 text-center text-[11px] text-zinc-500">
-              Click a block on the canvas to edit it.
-            </p>
-          )}
-        </div>
-
-        {/* ── blocks list (re-enable hidden blocks) ── */}
-        {layout.blocks.length > 0 && (
-          <div className="space-y-1 border-t border-zinc-800 px-3 py-2.5">
-            <Label className="text-[11px] text-zinc-500">
-              Blocks ({layout.blocks.length}/{CANVAS_LIMITS.maxBlocks})
-            </Label>
-            {layout.blocks.map((b) => (
-              <div
-                key={b.id}
-                className={cn(
-                  "flex items-center justify-between gap-2 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1.5 text-xs",
-                  b.id === selectedId && "border-zinc-600"
-                )}
-              >
+      <div className="flex flex-col xl:flex-row gap-6 items-start">
+        
+        {/* ── Left Column: Canvas ── */}
+        <div className="flex-1 w-full flex flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-sm">
+          {/* ── toolbar ── */}
+          <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <PenLine className="h-4 w-4 text-zinc-400" />
+              <span className="text-sm font-semibold">Live Canvas</span>
+            </div>
+            <div className="flex items-center gap-1 rounded-lg bg-zinc-900 p-1">
+              {(["design", "preview"] as const).map((m) => (
                 <button
+                  key={m}
                   type="button"
-                  className="flex items-center gap-2 text-left text-zinc-300 hover:text-white"
-                  onClick={() => setSelectedId(b.id)}
+                  onClick={() => setMode(m)}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium capitalize transition-colors",
+                    mode === m ? "bg-zinc-700 text-white shadow" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                  )}
                 >
-                  <span
-                    className={cn(
-                      "h-2 w-2 rounded-full",
-                      b.kind === "branding"
-                        ? "bg-emerald-400"
-                        : b.kind === "identity"
-                          ? "bg-sky-400"
-                          : "bg-amber-400"
-                    )}
-                  />
-                  {BLOCK_LABEL[b.kind]}
+                  {m === "design" ? <PenLine className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {m}
                 </button>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    title={b.visible ? "Hide block" : "Show block"}
-                    onClick={() => patchBlock(b.id, { visible: !b.visible })}
-                    className="text-zinc-400 hover:text-white"
-                  >
-                    {b.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    title="Delete block"
-                    onClick={() => removeBlock(b.id)}
-                    className="text-zinc-400 hover:text-red-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        )}
 
-        {/* ── presets + reset ── */}
-        <div className="grid grid-cols-2 gap-2 border-t border-zinc-800 px-3 py-2.5">
-          {HEADER_PRESETS.map((preset) => (
-            <Button
-              key={preset.id}
-              type="button"
-              variant="outline"
-              size="sm"
-              title={preset.description}
-              className="justify-start border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white"
-              onClick={() =>
-                commit(canvasLayoutFromRows(preset.build({ ...presetProfile, logoUrl })))
-              }
+          {/* ── canvas ── */}
+          <div
+            ref={canvasWrapRef}
+            className={cn(
+              "overflow-x-auto px-6 py-8 flex items-start justify-center",
+              mode === "design" ? "bg-zinc-950" : "bg-zinc-900"
+            )}
+            onClick={() => setSelectedId(null)}
+          >
+            <div
+              className={cn(
+                "relative w-full max-w-[650px] touch-none rounded-sm shadow-[0_0_0_1px_#3f3f46,0_12px_40px_rgba(0,0,0,0.4)] transition-all",
+                mode === "design" ? "bg-white" : "bg-white"
+              )}
+              style={{ 
+                height: mode === "design" ? layout.height + 60 : layout.height,
+                backgroundImage: mode === "design" ? "radial-gradient(#d4d4d8 1px, transparent 1px)" : "none",
+                backgroundSize: "20px 20px",
+                backgroundPosition: "0 0"
+              }}
             >
-              <Plus className="h-3 w-3 text-zinc-500" />
-              {preset.label}
-            </Button>
-          ))}
+              {mode === "design" ? (
+                layout.blocks
+                  .filter((b) => b.visible)
+                  .map((block) => (
+                    <DesignBlock
+                      key={block.id}
+                      block={block}
+                      selected={block.id === selectedId}
+                      context={context}
+                      logoUrl={logoUrl}
+                      onSelect={(id) => setSelectedId(id)}
+                      onRemove={removeBlock}
+                      onBeginResize={beginResize}
+                      onMoveResize={moveResize}
+                      onEndResize={endResize}
+                    />
+                  ))
+              ) : (
+                <HeaderRenderer config={{ rows: [], canvas: layout }} context={context} logoUrl={logoUrl} />
+              )}
+
+              {mode === "design" && layout.blocks.filter((b) => b.visible).length === 0 && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-zinc-400 opacity-60">
+                  <LayoutGrid className="h-10 w-10 mb-3 text-zinc-500" />
+                  <p className="text-sm">Click "Add Element" on the right to start building.</p>
+                </div>
+              )}
+              
+              {/* Height Adjuster */}
+              {mode === "design" && (
+                <div className="absolute -bottom-10 left-0 right-0 flex items-center justify-center gap-3 opacity-50 hover:opacity-100 transition-opacity">
+                   <span className="text-xs text-zinc-500 font-medium whitespace-nowrap">Canvas Height: {layout.height}px</span>
+                   <input 
+                     type="range" 
+                     min={CANVAS_LIMITS.heightMin} 
+                     max={CANVAS_LIMITS.heightMax} 
+                     value={layout.height} 
+                     onChange={(e) => patchLayout({ height: Number(e.target.value) })}
+                     className="w-48 accent-primary cursor-ew-resize"
+                   />
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
-        {schoolDefault && (
-          <div className="border-t border-zinc-800 px-3 py-2.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full border border-zinc-800 text-zinc-400 hover:text-white"
-              disabled={isDefault}
-              onClick={() =>
-                commit(
-                  isCanvasHeader(schoolDefault)
-                    ? normalizeCanvasLayout(schoolDefault.canvas)
-                    : canvasLayoutFromRows(schoolDefault)
-                )
-              }
-            >
-              Reset to school default
-            </Button>
+        {/* ── Right Column: Tools & Properties ── */}
+        <div className="w-full xl:w-80 flex flex-col gap-4 shrink-0">
+          
+          {/* Add Blocks */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm space-y-4">
+            <h3 className="text-sm font-semibold text-zinc-300">Add Element</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <AddBlockButton
+                icon={<ImageIcon className="h-4 w-4" />}
+                label="Logo"
+                disabled={layout.blocks.length >= CANVAS_LIMITS.maxBlocks}
+                onClick={() => addBlock("branding")}
+              />
+              <AddBlockButton
+                icon={<TextIcon className="h-4 w-4" />}
+                label="Name"
+                disabled={layout.blocks.length >= CANVAS_LIMITS.maxBlocks}
+                onClick={() => addBlock("identity")}
+              />
+              <AddBlockButton
+                icon={<LayoutGrid className="h-4 w-4" />}
+                label="Meta Info"
+                disabled={layout.blocks.length >= CANVAS_LIMITS.maxBlocks}
+                onClick={() => addBlock("metaGrid")}
+              />
+              <AddBlockButton
+                icon={<LayoutGrid className="h-4 w-4" />}
+                label="Strict Table"
+                disabled={layout.blocks.length >= CANVAS_LIMITS.maxBlocks}
+                onClick={() => addBlock("vidyadhishTable")}
+              />
+            </div>
           </div>
-        )}
+
+          {/* Properties Editor */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm min-h-[300px] flex flex-col">
+            <h3 className="text-sm font-semibold text-zinc-300 mb-4 flex items-center gap-2">
+              <PenLine className="h-4 w-4" /> Properties
+            </h3>
+            
+            {selected ? (
+              <BlockProperties
+                block={selected}
+                logoUrl={logoUrl}
+                onPatch={patchBlock}
+              />
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-center text-zinc-500 space-y-2">
+                 <MoveDiagonal className="h-8 w-8 opacity-40" />
+                 <p className="text-sm">Select an element on the canvas<br/>to edit its properties here.</p>
+              </div>
+            )}
+          </div>
+
+          {/* Presets & Reset */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm space-y-4">
+            <h3 className="text-sm font-semibold text-zinc-300">Quick Layouts</h3>
+            <div className="grid grid-cols-1 gap-2">
+              {HEADER_PRESETS.map((preset) => (
+                <Button
+                  key={preset.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  title={preset.description}
+                  className="justify-start border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                  onClick={() => {
+                    if(window.confirm('Apply this layout? Current design will be overwritten.')) {
+                      commit(canvasLayoutFromRows(preset.build({ ...presetProfile, logoUrl })))
+                    }
+                  }}
+                >
+                  <LayoutGrid className="h-4 w-4 mr-2 text-zinc-500" />
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
+            {schoolDefault && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-full mt-2 text-zinc-400 hover:text-white hover:bg-zinc-800/50"
+                disabled={isDefault}
+                onClick={() => {
+                  if(window.confirm('Reset to default? Current design will be overwritten.')) {
+                    commit(
+                      isCanvasHeader(schoolDefault)
+                        ? normalizeCanvasLayout(schoolDefault.canvas)
+                        : canvasLayoutFromRows(schoolDefault)
+                    )
+                  }
+                }}
+              >
+                Reset to default
+              </Button>
+            )}
+          </div>
+
+        </div>
       </div>
     </DndContext>
   );
@@ -502,25 +492,27 @@ function DesignBlock({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: block.id });
 
   return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        "group absolute z-10 box-border transition-opacity",
-        isDragging && "opacity-40",
-        selected && "outline outline-2 outline-offset-1 outline-primary",
-        "outline-dashed outline-1 outline-offset-1 outline-primary/40"
-      )}
-      style={{
-        left: `${block.x}%`,
-        top: `${block.y}%`,
-        width: `${block.w}%`,
-        pointerEvents: "auto",
-      }}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(block.id);
-      }}
-    >
+      <div
+        ref={setNodeRef}
+        className={cn(
+          "group absolute z-10 box-border transition-opacity cursor-grab active:cursor-grabbing",
+          isDragging && "opacity-60",
+          selected && "outline outline-2 outline-offset-1 outline-primary shadow-lg",
+          !selected && "outline-dashed outline-1 outline-offset-1 outline-primary/40 hover:outline-primary/60"
+        )}
+        style={{
+          left: `${block.x}%`,
+          top: `${block.y}%`,
+          width: `${block.w}%`,
+          pointerEvents: "auto",
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect(block.id);
+        }}
+        {...attributes}
+        {...listeners}
+      >
       <HeaderBlockView block={block} context={context} logoUrl={logoUrl} />
 
       {/* Label + drag + delete */}
@@ -530,37 +522,30 @@ function DesignBlock({
           selected ? "opacity-100" : "-top-2.5 opacity-0 group-hover:opacity-100"
         )}
       >
-        <span className="px-0.5">{BLOCK_LABEL[block.kind]}</span>
-        <span className="text-zinc-500">·</span>
-        <button
-          type="button"
-          title="Drag to move this block"
-          aria-label="Drag to move this block"
-          {...attributes}
-          {...listeners}
-          className="cursor-grab p-0.5 text-zinc-300 active:cursor-grabbing"
-        >
-          <GripVertical className="h-3 w-3" />
-        </button>
+        <span className="px-1 font-medium">{BLOCK_LABEL[block.kind]}</span>
         <button
           type="button"
           title="Delete block"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             onRemove(block.id);
           }}
-          className="p-0.5 text-zinc-400 hover:text-red-400"
+          className="ml-1 p-0.5 text-zinc-400 hover:text-red-400 rounded hover:bg-zinc-700 transition-colors"
         >
-          <Trash2 className="h-3 w-3" />
+          <Trash2 className="h-3.5 w-3.5" />
         </button>
       </div>
 
       {/* Resize handle */}
       {selected && (
         <div
-          className="absolute -bottom-2 -right-2 flex h-4 w-4 cursor-se-resize items-center justify-center rounded bg-zinc-700 text-zinc-200 shadow"
+          className="absolute -bottom-2 -right-2 flex h-5 w-5 cursor-se-resize items-center justify-center rounded-full border border-zinc-500 bg-zinc-800 text-white shadow-md hover:bg-zinc-700 transition-colors"
           style={{ touchAction: "none" }}
-          onPointerDown={(e) => onBeginResize(e, block.id)}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onBeginResize(e, block.id);
+          }}
           onPointerMove={onMoveResize}
           onPointerUp={onEndResize}
           onPointerCancel={onEndResize}
@@ -647,39 +632,14 @@ function BlockProperties({
       {block.kind === "metaGrid" && (
         <MetaFields block={block} onPatch={(patch) => onPatch(block.id, patch)} />
       )}
+      
+      {block.kind === "vidyadhishTable" && (
+        <VidyadhishTableFields block={block} onPatch={(patch) => onPatch(block.id, patch)} />
+      )}
 
-      {/* Position / size — every block */}
-      <div className="grid grid-cols-3 gap-2">
-        <GeoField label="X %" value={block.x} min={CANVAS_LIMITS.xMin} max={CANVAS_LIMITS.xMax} onCommit={(v) => onPatch(block.id, { x: v })} />
-        <GeoField label="Y %" value={block.y} min={CANVAS_LIMITS.yMin} max={CANVAS_LIMITS.yMax} onCommit={(v) => onPatch(block.id, { y: v })} />
-        <GeoField label="W %" value={block.w} min={CANVAS_LIMITS.wMin} max={CANVAS_LIMITS.wMax} onCommit={(v) => onPatch(block.id, { w: v })} />
-      </div>
-    </div>
-  );
-}
-
-function GeoField({
-  label,
-  value,
-  min,
-  max,
-  onCommit,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onCommit: (v: number) => void;
-}) {
-  return (
-    <div className="space-y-1">
-      <Label className="text-[10px] text-zinc-500">{label}</Label>
-      <Input
-        type="number"
-        value={value}
-        onChange={(e) => onCommit(clamp(Number(e.target.value), min, max))}
-        className="h-7 text-xs"
-      />
+      {/* Note: We removed the X/Y/W manual coordinate inputs from properties.
+          Users will solely use the visual canvas handles to move and resize, 
+          which is a vastly simpler and more intuitive UX. */}
     </div>
   );
 }
@@ -846,6 +806,69 @@ function MetaFields({
           onChange={(e) => onPatch({ color: e.target.value })}
           className="h-7 w-8 cursor-pointer rounded-md border border-zinc-700 bg-transparent p-0.5"
           aria-label="Meta bar color"
+        />
+      </div>
+    </div>
+  );
+}
+
+function VidyadhishTableFields({
+  block,
+  onPatch,
+}: {
+  block: Extract<HeaderBlock, { kind: "vidyadhishTable" }>;
+  onPatch: (patch: Partial<Extract<HeaderBlock, { kind: "vidyadhishTable" }>>) => void;
+}) {
+  return (
+    <div className="space-y-2.5">
+      <div className="space-y-1">
+        <Label className="text-[11px] text-zinc-500">School Name</Label>
+        <Input
+          value={block.schoolName}
+          onChange={(e) => onPatch({ schoolName: e.target.value })}
+          className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <Label className="text-[11px] text-zinc-500">Exam Type (Top Right)</Label>
+          <Input
+            value={block.examType}
+            onChange={(e) => onPatch({ examType: e.target.value })}
+            className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[11px] text-zinc-500">Session Text</Label>
+          <Input
+            value={block.session}
+            onChange={(e) => onPatch({ session: e.target.value })}
+            className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[11px] text-zinc-500">Batch Name</Label>
+          <Input
+            value={block.batch}
+            onChange={(e) => onPatch({ batch: e.target.value })}
+            className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-[11px] text-zinc-500">Test Type</Label>
+          <Input
+            value={block.testType}
+            onChange={(e) => onPatch({ testType: e.target.value })}
+            className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+          />
+        </div>
+      </div>
+      <div className="space-y-1">
+        <Label className="text-[11px] text-zinc-500">Bottom Text (Medium)</Label>
+        <Input
+          value={block.medium}
+          onChange={(e) => onPatch({ medium: e.target.value })}
+          className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
         />
       </div>
     </div>

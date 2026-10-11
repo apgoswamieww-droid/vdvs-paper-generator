@@ -1188,6 +1188,91 @@ export async function assignQuestionTeacher(
   };
 }
 
+/**
+ * Bulk assigns a teacher to all UNASSIGNED AI questions that match the current list filters.
+ */
+export async function bulkAssignQuestionTeacher(
+  rawFilters: unknown,
+  teacherId: string
+): Promise<ActionState> {
+  const scope = await resolveAdminScope();
+
+  if (!teacherId) {
+    return { success: false, error: "Teacher ID is required." };
+  }
+
+  const teacher = await prisma.user.findFirst({
+    where: { id: teacherId, schoolId: scope.schoolId, role: "TEACHER", isActive: true },
+    select: { id: true },
+  });
+  if (!teacher) return { success: false, error: "Teacher not found in your school." };
+
+  const session = await requireSession();
+  const filters = questionFilterSchema.safeParse(stripFilterSentinels(rawFilters));
+  if (!filters.success) return { success: false, error: "Invalid filters." };
+
+  const f = filters.data;
+  const codeTerm = (f.search ?? "").replace(/^#/, "");
+  const qScope = await questionScopeFor(session);
+
+  const where: Prisma.QuestionWhereInput = {
+    schoolId: session.schoolId,
+    AND: [qScope],
+    ...(f.subjectId ? { subjectId: f.subjectId } : {}),
+    ...(f.chapterId ? { chapterId: f.chapterId } : {}),
+    ...(f.topicId ? { topicId: f.topicId } : {}),
+    ...(f.questionType ? { questionType: f.questionType } : {}),
+    ...(f.difficulty ? { difficulty: f.difficulty } : {}),
+    ...(f.medium ? { medium: f.medium } : {}),
+    ...(f.bloomLevel ? { bloomLevel: f.bloomLevel } : {}),
+    ...(f.status?.length ? { status: { in: f.status } } : {}),
+    ...(f.previousYearTag
+      ? { previousYearTag: { contains: f.previousYearTag } }
+      : {}),
+    ...(f.search
+      ? {
+          OR: [
+            ...(codeTerm ? [{ code: { contains: codeTerm } }] : []),
+            { questionText: { contains: f.search } },
+            { explanation: { contains: f.search } },
+            { tags: { has: f.search } },
+            { previousYearTag: { contains: f.search } },
+          ],
+        }
+      : {}),
+    createdByAi: true,
+    status: "PENDING",
+    assignedTeacherId: null,
+  };
+
+  try {
+    const updated = await prisma.question.updateMany({
+      where,
+      data: { assignedTeacherId: teacherId },
+    });
+
+    if (updated.count === 0) {
+      return { success: false, error: "No unassigned AI questions match these filters." };
+    }
+
+    revalidateQuestions();
+    revalidatePath("/dashboard/teacher/questions/review");
+
+    await notify({
+      userId: teacherId,
+      schoolId: session.schoolId,
+      type: "QUESTION_ASSIGNED",
+      title: "Bulk question assignment",
+      body: `${updated.count} new questions were assigned to your review queue.`,
+      data: { url: "/dashboard/teacher/questions/review" },
+    });
+
+    return { success: true, message: `Successfully assigned ${updated.count} questions.` };
+  } catch {
+    return { success: false, error: "Could not bulk assign questions." };
+  }
+}
+
 // ------------------------------------------------------------
 //  Read: paginated, filtered list
 // ------------------------------------------------------------
@@ -1209,12 +1294,13 @@ export type QuestionListDTO = {
   status: QuestionStatus;
   createdByAi: boolean;
   assignedTeacherId: string | null;
-  /** Shared id of the EN/GUJ pair, or null when unpaired. */
   translationGroupId: string | null;
-  /** A counterpart question exists in the other medium. */
   linked: boolean;
   subject: { id: string; name: string; code: string | null } | null;
   chapter: { id: string; name: string } | null;
+  topic: { id: string; name: string } | null;
+  answerKey?: string | null;
+  explanation?: string | null;
 };
 
 export async function listQuestions(
@@ -1262,6 +1348,7 @@ export async function listQuestions(
           ],
         }
       : {}),
+    ...((f as any).bilingualOnly ? { translationGroupId: { not: null } } : {}),
   };
 
   const [total, rows] = await Promise.all([
@@ -1285,8 +1372,11 @@ export async function listQuestions(
         createdByAi: true,
         assignedTeacherId: true,
         translationGroupId: true,
+        answerKey: true,
+        explanation: true,
         subject: { select: { id: true, name: true, code: true } },
         chapter: { select: { id: true, name: true } },
+        topic: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: "desc" },
       skip: (f.page - 1) * f.pageSize,
@@ -1315,6 +1405,7 @@ export async function listQuestions(
       translationGroupId: r.translationGroupId,
       subject: r.subject,
       chapter: r.chapter,
+      topic: r.topic,
     }))
   );
 
@@ -1350,8 +1441,11 @@ const QUESTION_LIST_SELECT = {
   createdByAi: true,
   assignedTeacherId: true,
   translationGroupId: true,
+  answerKey: true,
+  explanation: true,
   subject: { select: { id: true, name: true, code: true } },
   chapter: { select: { id: true, name: true } },
+  topic: { select: { id: true, name: true } },
 } as const;
 
 type QuestionListRow = {
@@ -1371,8 +1465,11 @@ type QuestionListRow = {
   createdByAi: boolean;
   assignedTeacherId: string | null;
   translationGroupId: string | null;
+  answerKey: string | null;
+  explanation: string | null;
   subject: { id: string; name: string; code: string | null } | null;
   chapter: { id: string; name: string } | null;
+  topic: { id: string; name: string } | null;
 };
 
 function toQuestionListDTO(r: QuestionListRow): QuestionListDTO {
@@ -1393,9 +1490,12 @@ function toQuestionListDTO(r: QuestionListRow): QuestionListDTO {
     createdByAi: r.createdByAi,
     assignedTeacherId: r.assignedTeacherId,
     translationGroupId: r.translationGroupId,
+    answerKey: r.answerKey,
+    explanation: r.explanation,
     linked: false,
     subject: r.subject,
     chapter: r.chapter,
+    topic: r.topic,
   };
 }
 
@@ -1663,7 +1763,7 @@ export async function getQuestionById(id: string): Promise<QuestionDetailDTO | n
         },
       },
       chapter: { select: { id: true, name: true } },
-      topic: { select: { name: true } },
+      topic: { select: { id: true, name: true } },
     },
   });
   if (!q) return null;
@@ -1698,6 +1798,7 @@ export async function getQuestionById(id: string): Promise<QuestionDetailDTO | n
     linked,
     subject: q.subject ? { id: q.subject.id, name: q.subject.name, code: q.subject.code } : null,
     chapter: q.chapter,
+    topic: q.topic ? { id: q.topic.id, name: q.topic.name } : null,
     answerKey: q.answerKey,
     explanation: q.explanation,
     options: q.options,
@@ -1801,4 +1902,26 @@ export async function unlinkTranslation(questionId: string): Promise<ActionState
 
   revalidateQuestions();
   return { success: true, message: "Translation pair unlinked." };
+}
+
+/**
+ * Returns the total number of approved questions available in the database
+ * matching the given medium selection. If multiple mediums are provided,
+ * it returns the count of questions that have a bilingual counterpart.
+ */
+export async function getAvailableQuestionCount(languages: string[]): Promise<number> {
+  const session = await requireSession();
+  
+  let where: Prisma.QuestionWhereInput = {
+    schoolId: session.schoolId,
+    status: "APPROVED",
+  };
+  
+  if (languages.length > 1) {
+    where.translationGroupId = { not: null };
+  } else if (languages.length === 1) {
+    where.medium = languages[0] as Medium;
+  }
+  
+  return prisma.question.count({ where });
 }

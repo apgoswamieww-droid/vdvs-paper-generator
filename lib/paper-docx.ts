@@ -649,6 +649,19 @@ function headerParagraphs(
         continue;
       }
 
+      if (block.kind === "vidyadhishTable") {
+        out.push(
+          para([{ text: block.schoolName, bold: true, size: 32, color: hexToWord("#4a154b", NAVY), font: WORD_FONT.Rasa }], 40, { align: "center", lineSpacing: lineHeight })
+        );
+        out.push(
+          para([{ text: block.session, size: 24, font: WORD_FONT.Nunito }], 20, { align: "center", lineSpacing: lineHeight })
+        );
+        out.push(
+          para([{ text: `${block.batch} | ${ctx.className || ""} | ${block.testType}`, size: 20, color: GRAY, font: WORD_FONT.Nunito }], 20, { align: "center", lineSpacing: lineHeight })
+        );
+        continue;
+      }
+
       // metaGrid block → same bordered table as a row
       const row: HeaderMetaGridRow = {
         id: block.id,

@@ -147,3 +147,55 @@ export async function reviewQuestion(raw: unknown): Promise<ReviewActionResult> 
 
   return { success: true };
 }
+
+const bulkReviewSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1),
+  action: z.enum(["approve", "reject"]),
+});
+
+export async function bulkReviewQuestions(raw: unknown): Promise<ReviewActionResult> {
+  const parsed = bulkReviewSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { success: false, error: "Invalid request." };
+  }
+  const { ids, action } = parsed.data;
+
+  const session = await requireSession();
+  if (session.role !== "TEACHER") {
+    return { success: false, error: "Only teachers can review questions." };
+  }
+
+  const questions = await prisma.question.findMany({
+    where: {
+      id: { in: ids },
+      schoolId: session.schoolId,
+      createdByAi: true,
+      status: "PENDING",
+      assignedTeacherId: session.id,
+    },
+    select: { id: true },
+  });
+
+  if (questions.length === 0) {
+    return { success: false, error: "No matching questions found in your review queue." };
+  }
+
+  const validIds = questions.map((q) => q.id);
+
+  if (action === "approve") {
+    await prisma.question.updateMany({
+      where: { id: { in: validIds } },
+      data: { status: "APPROVED", reviewedById: session.id },
+    });
+  } else {
+    await prisma.question.updateMany({
+      where: { id: { in: validIds } },
+      data: { status: "REJECTED", reviewedById: session.id },
+    });
+  }
+
+  revalidatePath("/dashboard/teacher/questions/review");
+  revalidatePath("/dashboard/questions");
+
+  return { success: true };
+}

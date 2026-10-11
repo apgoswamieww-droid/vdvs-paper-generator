@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   ThumbsUp,
@@ -26,7 +27,7 @@ import {
   Inbox,
   Edit3,
 } from "lucide-react";
-import { reviewQuestion } from "./actions";
+import { reviewQuestion, bulkReviewQuestions } from "./actions";
 import { cn } from "@/lib/utils";
 import type { ReviewQuestionRow } from "./page";
 
@@ -79,6 +80,45 @@ export function ReviewQueueClient({
   const [working, setWorking] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, EditingState>>({});
+  
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkWorking, setBulkWorking] = useState<"approve" | "reject" | null>(null);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => 
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const selectAll = () => {
+    if (selectedIds.length === queue.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(queue.map((q) => q.id));
+    }
+  };
+
+  async function handleBulkAction(action: "approve" | "reject") {
+    if (selectedIds.length === 0) return;
+    setBulkWorking(action);
+    const result = await bulkReviewQuestions({ ids: selectedIds, action });
+    setBulkWorking(null);
+    if (!result.success) {
+      toast.error(result.error ?? "Could not bulk update questions.");
+      return;
+    }
+    
+    const processed = queue.filter((q) => selectedIds.includes(q.id));
+    setQueue((q) => q.filter((x) => !selectedIds.includes(x.id)));
+    
+    if (action === "approve") {
+      setDone((prev) => [...processed, ...prev]);
+      toast.success(`${processed.length} questions approved and added to the bank.`);
+    } else {
+      toast.success(`${processed.length} questions rejected.`);
+    }
+    setSelectedIds([]);
+  }
 
   function beginEdit(row: ReviewQuestionRow) {
     setDrafts((d) => ({ ...d, [row.id]: d[row.id] ?? initEditing(row) }));
@@ -149,11 +189,17 @@ export function ReviewQueueClient({
     const d = draft(row.id);
     const isMcq = row.questionType === "MCQ";
     return (
-      <Card className="border-border/50">
+      <Card className={cn("border-border/50", selectedIds.includes(row.id) && "border-primary/50 bg-primary/5")}>
         <CardContent className="space-y-3 pt-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs text-muted-foreground">
-              <span className="font-mono">#{row.code}</span> · {rowMeta(row)}
+            <div className="flex items-center gap-3">
+              <Checkbox 
+                checked={selectedIds.includes(row.id)} 
+                onCheckedChange={() => toggleSelect(row.id)} 
+              />
+              <div className="text-xs text-muted-foreground">
+                <span className="font-mono">#{row.code}</span> · {rowMeta(row)}
+              </div>
             </div>
             <div className="flex items-center gap-1">
               {row.assignedTeacherName && (
@@ -395,6 +441,44 @@ export function ReviewQueueClient({
         </TabsList>
 
         <TabsContent value="pending" className="space-y-4">
+          {queue.length > 0 && (
+            <div className="flex items-center justify-between rounded-lg border border-border bg-card p-3">
+              <div className="flex items-center gap-3 ml-2">
+                <Checkbox 
+                  checked={queue.length > 0 && selectedIds.length === queue.length}
+                  onCheckedChange={selectAll}
+                />
+                <span className="text-sm font-medium text-foreground">
+                  {selectedIds.length > 0 ? `${selectedIds.length} selected` : "Select All"}
+                </span>
+              </div>
+              
+              {selectedIds.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1.5 text-red-400"
+                    onClick={() => handleBulkAction("reject")}
+                    disabled={bulkWorking !== null}
+                  >
+                    {bulkWorking === "reject" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ThumbsDown className="h-3.5 w-3.5" />}
+                    Bulk Reject
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="gap-1.5 bg-secondary font-semibold text-primary hover:bg-secondary/90"
+                    onClick={() => handleBulkAction("approve")}
+                    disabled={bulkWorking !== null}
+                  >
+                    {bulkWorking === "approve" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ThumbsUp className="h-3.5 w-3.5" />}
+                    Bulk Approve
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
           {queue.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 px-6 py-14 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
