@@ -57,19 +57,17 @@ export default async function TeacherReviewQueuePage() {
   // one sweep per 5 minutes per school inside sweepReminders().
   void sweepReminders(session.schoolId);
 
+  const isAdmin = session.role === "SCHOOL_ADMIN" || session.role === "SUPER_ADMIN";
+
   const [allPending, approved] = await Promise.all([
-    // PENDING means "awaiting a teacher's eyes", which now covers both
-    // AI-generated questions and bulk-imported ones (see
-    // questions/import/actions.ts). The filter must therefore NOT require
-    // createdByAi, and must also surface unassigned rows — a bulk import
-    // lands with assignedTeacherId = null so the importing teacher can
-    // review their own upload. Filtering on createdByAi here made every
-    // bulk-imported question permanently invisible and unapprovable.
+    // PENDING means "awaiting a reviewer's eyes", which covers both
+    // AI-generated questions and bulk-imported ones. Teachers see their assigned
+    // questions plus any unassigned questions in the school; Admins see all pending.
     prisma.question.findMany({
       where: {
         schoolId: session.schoolId,
         status: "PENDING",
-        OR: [{ assignedTeacherId: session.id }, { assignedTeacherId: null }],
+        ...(isAdmin ? {} : { OR: [{ assignedTeacherId: session.id }, { assignedTeacherId: null }] }),
       },
       orderBy: { createdAt: "asc" },
       select: questionSelect,
@@ -78,7 +76,7 @@ export default async function TeacherReviewQueuePage() {
       where: {
         schoolId: session.schoolId,
         status: "APPROVED",
-        OR: [{ reviewedById: session.id }, { assignedTeacherId: session.id }],
+        ...(isAdmin ? {} : { OR: [{ reviewedById: session.id }, { assignedTeacherId: session.id }] }),
       },
       orderBy: { createdAt: "desc" },
       take: 100,

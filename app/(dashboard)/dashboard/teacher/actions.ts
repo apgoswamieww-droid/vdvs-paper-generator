@@ -18,6 +18,26 @@ export type AssignmentDTO = {
   totalStudents: number;
 };
 
+export async function getAssignmentFormData(): Promise<{
+  papers: { id: string; title: string }[];
+  classes: { id: string; name: string }[];
+}> {
+  const session = await requireSession();
+  const [papers, classes] = await Promise.all([
+    prisma.paper.findMany({
+      where: { schoolId: session.schoolId },
+      select: { id: true, title: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.classLevel.findMany({
+      where: { schoolId: session.schoolId },
+      select: { id: true, name: true },
+      orderBy: { order: "asc" },
+    }),
+  ]);
+  return { papers, classes };
+}
+
 export async function listAssignments(): Promise<AssignmentDTO[]> {
   const session = await requireSession();
   const assignments = await prisma.paperAssignment.findMany({

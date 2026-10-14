@@ -263,11 +263,11 @@ export function ReviewQueueClient({
                     onChange={(v) => patchDraft(row, { questionText: v })}
                     placeholder={"Type or build the question…\n• Σ → math with live preview\n• OCR → paste a photo/screenshot of text\n• ગુજરાતી → keyboard & transliteration"}
                   />
-                  <div className="min-h-24 rounded-lg border border-slate-800 bg-slate-950 p-3 text-sm text-slate-200">
+                  <div className="min-h-24 rounded-lg border border-border bg-card p-3 text-sm text-foreground">
                     {d.questionText ? (
                       <KaTeXRenderer text={d.questionText} />
                     ) : (
-                      <span className="text-slate-600">Live preview…</span>
+                      <span className="text-muted-foreground">Live preview…</span>
                     )}
                   </div>
                 </div>
@@ -316,7 +316,7 @@ export function ReviewQueueClient({
                 <div className="space-y-1.5">
                   <Label>Difficulty</Label>
                   <Select value={d.difficulty} onValueChange={(v) => patchDraft(row, { difficulty: v as EditingState["difficulty"] })}>
-                    <SelectTrigger className="w-full bg-slate-950">
+                    <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -331,7 +331,7 @@ export function ReviewQueueClient({
                 <div className="space-y-1.5">
                   <Label>Bloom level</Label>
                   <Select value={d.bloom} onValueChange={(v) => { if (v) patchDraft(row, { bloom: v }); }}>
-                    <SelectTrigger className="w-full bg-slate-950">
+                    <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -372,7 +372,6 @@ export function ReviewQueueClient({
                       tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 8),
                     })
                   }
-                  className="bg-slate-950"
                 />
               </div>
             </div>

@@ -267,14 +267,14 @@ export function HeaderBuilderCanvas({
       <div className="flex flex-col xl:flex-row gap-6 items-start">
         
         {/* ── Left Column: Canvas ── */}
-        <div className="flex-1 w-full flex flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-sm">
+        <div className="flex-1 w-full flex flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-sm">
           {/* ── toolbar ── */}
-          <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-4 py-3">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
-              <PenLine className="h-4 w-4 text-zinc-400" />
+              <PenLine className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm font-semibold">Live Canvas</span>
             </div>
-            <div className="flex items-center gap-1 rounded-lg bg-zinc-900 p-1">
+            <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
               {(["design", "preview"] as const).map((m) => (
                 <button
                   key={m}
@@ -282,7 +282,7 @@ export function HeaderBuilderCanvas({
                   onClick={() => setMode(m)}
                   className={cn(
                     "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium capitalize transition-colors",
-                    mode === m ? "bg-zinc-700 text-white shadow" : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                    mode === m ? "bg-background text-foreground shadow" : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
                   )}
                 >
                   {m === "design" ? <PenLine className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -297,7 +297,7 @@ export function HeaderBuilderCanvas({
             ref={canvasWrapRef}
             className={cn(
               "overflow-x-auto px-6 py-8 flex items-start justify-center",
-              mode === "design" ? "bg-zinc-950" : "bg-zinc-900"
+              mode === "design" ? "bg-muted/20" : "bg-muted/40"
             )}
             onClick={() => setSelectedId(null)}
           >
@@ -335,16 +335,16 @@ export function HeaderBuilderCanvas({
               )}
 
               {mode === "design" && layout.blocks.filter((b) => b.visible).length === 0 && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-zinc-400 opacity-60">
-                  <LayoutGrid className="h-10 w-10 mb-3 text-zinc-500" />
-                  <p className="text-sm">Click "Add Element" on the right to start building.</p>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground opacity-60">
+                  <LayoutGrid className="h-10 w-10 mb-3 text-muted-foreground" />
+                  <p className="text-sm font-medium">Click "Add Element" on the right to start building.</p>
                 </div>
               )}
               
               {/* Height Adjuster */}
               {mode === "design" && (
-                <div className="absolute -bottom-10 left-0 right-0 flex items-center justify-center gap-3 opacity-50 hover:opacity-100 transition-opacity">
-                   <span className="text-xs text-zinc-500 font-medium whitespace-nowrap">Canvas Height: {layout.height}px</span>
+                <div className="absolute -bottom-10 left-0 right-0 flex items-center justify-center gap-3 opacity-60 hover:opacity-100 transition-opacity">
+                   <span className="text-xs text-muted-foreground font-medium whitespace-nowrap">Canvas Height: {layout.height}px</span>
                    <input 
                      type="range" 
                      min={CANVAS_LIMITS.heightMin} 
@@ -363,8 +363,8 @@ export function HeaderBuilderCanvas({
         <div className="w-full xl:w-80 flex flex-col gap-4 shrink-0">
           
           {/* Add Blocks */}
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm space-y-4">
-            <h3 className="text-sm font-semibold text-zinc-300">Add Element</h3>
+          <div className="rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm space-y-4">
+            <h3 className="text-sm font-semibold text-foreground">Add Element</h3>
             <div className="grid grid-cols-2 gap-2">
               <AddBlockButton
                 icon={<ImageIcon className="h-4 w-4" />}
@@ -394,8 +394,8 @@ export function HeaderBuilderCanvas({
           </div>
 
           {/* Properties Editor */}
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm min-h-[300px] flex flex-col">
-            <h3 className="text-sm font-semibold text-zinc-300 mb-4 flex items-center gap-2">
+          <div className="rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm min-h-[300px] flex flex-col">
+            <h3 className="text-sm font-semibold text-foreground mb-4 flex items-center gap-2">
               <PenLine className="h-4 w-4" /> Properties
             </h3>
             
@@ -406,7 +406,7 @@ export function HeaderBuilderCanvas({
                 onPatch={patchBlock}
               />
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-center text-zinc-500 space-y-2">
+              <div className="flex-1 flex flex-col items-center justify-center text-center text-muted-foreground space-y-2">
                  <MoveDiagonal className="h-8 w-8 opacity-40" />
                  <p className="text-sm">Select an element on the canvas<br/>to edit its properties here.</p>
               </div>
@@ -414,8 +414,8 @@ export function HeaderBuilderCanvas({
           </div>
 
           {/* Presets & Reset */}
-          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-sm space-y-4">
-            <h3 className="text-sm font-semibold text-zinc-300">Quick Layouts</h3>
+          <div className="rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm space-y-4">
+            <h3 className="text-sm font-semibold text-foreground">Quick Layouts</h3>
             <div className="grid grid-cols-1 gap-2">
               {HEADER_PRESETS.map((preset) => (
                 <Button
@@ -424,14 +424,14 @@ export function HeaderBuilderCanvas({
                   variant="outline"
                   size="sm"
                   title={preset.description}
-                  className="justify-start border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                  className="justify-start border-border text-foreground hover:bg-muted"
                   onClick={() => {
                     if(window.confirm('Apply this layout? Current design will be overwritten.')) {
                       commit(canvasLayoutFromRows(preset.build({ ...presetProfile, logoUrl })))
                     }
                   }}
                 >
-                  <LayoutGrid className="h-4 w-4 mr-2 text-zinc-500" />
+                  <LayoutGrid className="h-4 w-4 mr-2 text-muted-foreground" />
                   {preset.label}
                 </Button>
               ))}
@@ -441,7 +441,7 @@ export function HeaderBuilderCanvas({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="w-full mt-2 text-zinc-400 hover:text-white hover:bg-zinc-800/50"
+                className="w-full mt-2 text-muted-foreground hover:text-foreground hover:bg-muted"
                 disabled={isDefault}
                 onClick={() => {
                   if(window.confirm('Reset to default? Current design will be overwritten.')) {
@@ -518,7 +518,7 @@ function DesignBlock({
       {/* Label + drag + delete */}
       <div
         className={cn(
-          "absolute -top-2.5 flex items-center gap-0.5 rounded bg-zinc-800 px-1 py-0.5 text-[10px] text-zinc-300 shadow transition",
+          "absolute -top-2.5 flex items-center gap-0.5 rounded bg-card border border-border px-1 py-0.5 text-[10px] text-foreground shadow-sm transition",
           selected ? "opacity-100" : "-top-2.5 opacity-0 group-hover:opacity-100"
         )}
       >
@@ -531,7 +531,7 @@ function DesignBlock({
             e.stopPropagation();
             onRemove(block.id);
           }}
-          className="ml-1 p-0.5 text-zinc-400 hover:text-red-400 rounded hover:bg-zinc-700 transition-colors"
+          className="ml-1 p-0.5 text-muted-foreground hover:text-destructive rounded hover:bg-muted transition-colors"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -575,7 +575,7 @@ function AddBlockButton({
       size="sm"
       disabled={disabled}
       onClick={onClick}
-      className="gap-1.5 border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white disabled:opacity-40"
+      className="gap-1.5 border-border text-foreground hover:bg-muted disabled:opacity-40"
     >
       {icon}
       {label}
@@ -599,7 +599,7 @@ function BlockProperties({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-zinc-200">{BLOCK_LABEL[block.kind]}</span>
+        <span className="text-xs font-semibold text-foreground">{BLOCK_LABEL[block.kind]}</span>
         <div className="flex items-center gap-1">
           {HEADER_ALIGNS.map((a) => (
             <Button
@@ -659,7 +659,7 @@ function BrandingFields({
         <p className="text-[10px] text-amber-400">No school logo yet — upload one in School Settings.</p>
       )}
       <div className="flex items-center justify-between gap-2">
-        <Label className="text-[11px] text-zinc-500">Logo height (px)</Label>
+        <Label className="text-[11px] text-muted-foreground">Logo height (px)</Label>
         <Input
           type="number"
           min={HEADER_LIMITS.logoHeightMin}
@@ -671,7 +671,7 @@ function BrandingFields({
           className="h-7 w-20 text-xs"
         />
       </div>
-      <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         Contact line under logo
         <Switch checked={block.showContact} onCheckedChange={(v) => onPatch({ showContact: v })} />
       </div>
@@ -689,32 +689,32 @@ function IdentityFields({
   return (
     <div className="space-y-2.5">
       <div className="space-y-1">
-        <Label className="text-[11px] text-zinc-500">School name</Label>
+        <Label className="text-[11px] text-muted-foreground">School name</Label>
         <Textarea
           value={block.nameText}
           onChange={(e) => onPatch({ nameText: e.target.value.slice(0, 300) })}
           placeholder="e.g., {{schoolName}}"
           rows={2}
-          className="min-h-0 resize-none border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+          className="min-h-0 resize-none border-input bg-background text-xs text-foreground"
         />
         <TokenRow onInsert={(token) => onPatch({ nameText: block.nameText ? `${block.nameText} ${token}` : token })} />
       </div>
 
       <div className="space-y-1">
-        <Label className="text-[11px] text-zinc-500">Address / contact line</Label>
+        <Label className="text-[11px] text-muted-foreground">Address / contact line</Label>
         <Textarea
           value={block.addressText}
           onChange={(e) => onPatch({ addressText: e.target.value.slice(0, 500) })}
           placeholder="e.g., {{schoolAddress}}  •  {{schoolPhone}}"
           rows={2}
-          className="min-h-0 resize-none border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+          className="min-h-0 resize-none border-input bg-background text-xs text-foreground"
         />
         <TokenRow onInsert={(token) => onPatch({ addressText: block.addressText ? `${block.addressText} ${token}` : token })} />
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
-          <Label className="text-[10px] text-zinc-500">Name size (pt)</Label>
+          <Label className="text-[10px] text-muted-foreground">Name size (pt)</Label>
           <Input
             type="number"
             min={HEADER_LIMITS.fontSizeMin}
@@ -727,7 +727,7 @@ function IdentityFields({
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] text-zinc-500">Name color</Label>
+          <Label className="text-[10px] text-muted-foreground">Name color</Label>
           <div className="flex items-center gap-1.5">
             <Select value={block.color} onValueChange={(v) => v && onPatch({ color: v })}>
               <SelectTrigger className="h-7 w-full text-xs" size="sm">
@@ -751,7 +751,7 @@ function IdentityFields({
               type="color"
               value={/^#[0-9a-fA-F]{6}$/.test(block.color) ? block.color : "#1a1a1a"}
               onChange={(e) => onPatch({ color: e.target.value })}
-              className="h-7 w-8 cursor-pointer rounded-md border border-zinc-700 bg-transparent p-0.5"
+              className="h-7 w-8 cursor-pointer rounded-md border border-border bg-transparent p-0.5"
               aria-label="Custom name color"
             />
           </div>
@@ -771,12 +771,12 @@ function MetaFields({
   return (
     <div className="space-y-2.5">
       <div className="space-y-1">
-        <Label className="text-[11px] text-zinc-500">Section</Label>
+        <Label className="text-[11px] text-muted-foreground">Section</Label>
         <Input
           value={block.section}
           onChange={(e) => onPatch({ section: e.target.value.slice(0, 80) })}
           placeholder="e.g., SHIVAY"
-          className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+          className="h-8 border-input bg-background text-xs text-foreground"
         />
       </div>
 
@@ -791,20 +791,20 @@ function MetaFields({
             ["showSubject", "Subject"],
           ] as const
         ).map(([key, label]) => (
-          <div key={key} className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+          <div key={key} className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             {label}
             <Switch checked={block[key]} onCheckedChange={(v) => onPatch({ [key]: v })} />
           </div>
         ))}
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         Field color
         <input
           type="color"
           value={/^#[0-9a-fA-F]{6}$/.test(block.color) ? block.color : "#02015c"}
           onChange={(e) => onPatch({ color: e.target.value })}
-          className="h-7 w-8 cursor-pointer rounded-md border border-zinc-700 bg-transparent p-0.5"
+          className="h-7 w-8 cursor-pointer rounded-md border border-border bg-transparent p-0.5"
           aria-label="Meta bar color"
         />
       </div>
@@ -822,53 +822,53 @@ function VidyadhishTableFields({
   return (
     <div className="space-y-2.5">
       <div className="space-y-1">
-        <Label className="text-[11px] text-zinc-500">School Name</Label>
+        <Label className="text-[11px] text-muted-foreground">School Name</Label>
         <Input
           value={block.schoolName}
           onChange={(e) => onPatch({ schoolName: e.target.value })}
-          className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+          className="h-8 border-input bg-background text-xs text-foreground"
         />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
-          <Label className="text-[11px] text-zinc-500">Exam Type (Top Right)</Label>
+          <Label className="text-[11px] text-muted-foreground">Exam Type (Top Right)</Label>
           <Input
             value={block.examType}
             onChange={(e) => onPatch({ examType: e.target.value })}
-            className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+            className="h-8 border-input bg-background text-xs text-foreground"
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-[11px] text-zinc-500">Session Text</Label>
+          <Label className="text-[11px] text-muted-foreground">Session Text</Label>
           <Input
             value={block.session}
             onChange={(e) => onPatch({ session: e.target.value })}
-            className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+            className="h-8 border-input bg-background text-xs text-foreground"
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-[11px] text-zinc-500">Batch Name</Label>
+          <Label className="text-[11px] text-muted-foreground">Batch Name</Label>
           <Input
             value={block.batch}
             onChange={(e) => onPatch({ batch: e.target.value })}
-            className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+            className="h-8 border-input bg-background text-xs text-foreground"
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-[11px] text-zinc-500">Test Type</Label>
+          <Label className="text-[11px] text-muted-foreground">Test Type</Label>
           <Input
             value={block.testType}
             onChange={(e) => onPatch({ testType: e.target.value })}
-            className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+            className="h-8 border-input bg-background text-xs text-foreground"
           />
         </div>
       </div>
       <div className="space-y-1">
-        <Label className="text-[11px] text-zinc-500">Bottom Text (Medium)</Label>
+        <Label className="text-[11px] text-muted-foreground">Bottom Text (Medium)</Label>
         <Input
           value={block.medium}
           onChange={(e) => onPatch({ medium: e.target.value })}
-          className="h-8 border-zinc-700 bg-zinc-900 text-xs text-zinc-200"
+          className="h-8 border-input bg-background text-xs text-foreground"
         />
       </div>
     </div>
@@ -884,7 +884,7 @@ function TokenRow({ onInsert }: { onInsert: (token: string) => void }) {
           type="button"
           title={`${t.label} — e.g. ${t.sample}`}
           onClick={() => onInsert(t.token)}
-          className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-400 hover:text-white"
+          className="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-muted/80 hover:text-foreground transition-colors"
         >
           {t.token}
         </button>

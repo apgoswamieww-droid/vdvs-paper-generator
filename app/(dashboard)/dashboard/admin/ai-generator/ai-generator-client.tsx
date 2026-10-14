@@ -749,7 +749,7 @@ export function AiGeneratorClient({
                     <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                       Preview
                     </span>
-                    <div className="rounded-lg border border-slate-800 bg-slate-950 p-3 font-[Nunito] text-sm leading-relaxed text-slate-200">
+                    <div className="rounded-lg border border-border bg-card p-3 font-[Nunito] text-sm leading-relaxed text-foreground">
                       <KaTeXRenderer text={card.q.questionText} />
 
                       {isMcq && card.q.options && (
@@ -767,22 +767,22 @@ export function AiGeneratorClient({
                               key={choice.label}
                               className={cn(
                                 "flex items-baseline gap-1.5 rounded px-1",
-                                choice.isCorrect && "bg-emerald-500/10 text-emerald-300"
+                                choice.isCorrect && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                               )}
                             >
                               <span className="shrink-0 font-medium">({choice.label})</span>
                               <span className="min-w-0">
                                 <KaTeXRenderer text={choice.text} />
                               </span>
-                              {choice.isCorrect && <span className="shrink-0 text-emerald-400">✓</span>}
+                              {choice.isCorrect && <span className="shrink-0 text-emerald-600 dark:text-emerald-400">✓</span>}
                             </div>
                           ))}
                         </div>
                       )}
 
                       {!isMcq && card.q.answerKey && (
-                        <p className="mt-2 border-t border-slate-800 pt-2 text-xs text-slate-400">
-                          <span className="font-semibold text-slate-300">Model answer: </span>
+                        <p className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
+                          <span className="font-semibold text-foreground">Model answer: </span>
                           <KaTeXRenderer text={card.q.answerKey} />
                         </p>
                       )}
@@ -860,7 +860,6 @@ export function AiGeneratorClient({
                           rows={3}
                           value={card.q.questionText}
                           onChange={(e) => updateCard(index, { questionText: e.target.value })}
-                          className="bg-slate-950"
                         />
                       </div>
 
@@ -873,7 +872,7 @@ export function AiGeneratorClient({
                               <Input
                                 value={choice.text}
                                 onChange={(e) => updateChoice(index, ci, { text: e.target.value })}
-                                className="flex-1 bg-slate-950"
+                                className="flex-1"
                               />
                               <Button
                                 type="button"
@@ -897,7 +896,7 @@ export function AiGeneratorClient({
                         <div className="space-y-1.5">
                           <Label>Difficulty</Label>
                           <Select value={card.q.difficulty} onValueChange={(v) => setDifficulty(index, v as Difficulty)}>
-                            <SelectTrigger className="w-full bg-slate-950">
+                            <SelectTrigger className="w-full">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -912,7 +911,7 @@ export function AiGeneratorClient({
                         <div className="space-y-1.5">
                           <Label>Bloom level</Label>
                           <Select value={card.q.bloom} onValueChange={(v) => { if (v) updateCard(index, { bloom: v }); }}>
-                            <SelectTrigger className="w-full bg-slate-950">
+                            <SelectTrigger className="w-full">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -933,7 +932,6 @@ export function AiGeneratorClient({
                           rows={2}
                           value={card.q.answerKey}
                           onChange={(e) => updateCard(index, { answerKey: e.target.value })}
-                          className="bg-slate-950"
                         />
                       </div>
 
@@ -943,7 +941,6 @@ export function AiGeneratorClient({
                           rows={3}
                           value={card.q.explanation}
                           onChange={(e) => updateCard(index, { explanation: e.target.value })}
-                          className="bg-slate-950"
                         />
                       </div>
 
@@ -956,7 +953,6 @@ export function AiGeneratorClient({
                               tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 8),
                             })
                           }
-                          className="bg-slate-950"
                           placeholder="algebra, linear equations, …"
                         />
                       </div>

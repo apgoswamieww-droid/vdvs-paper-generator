@@ -15,25 +15,25 @@ export type NotificationMeta = {
 export const NOTIFICATION_META: Record<string, NotificationMeta> = {
   QUESTION_ASSIGNED: {
     icon: ClipboardCheck,
-    color: "text-secondary",
+    color: "text-amber-700 dark:text-secondary",
     bg: "bg-secondary/15",
     label: "Assigned for review",
   },
   QUESTION_REVIEWED: {
     icon: CheckCircle,
-    color: "text-emerald-400",
+    color: "text-emerald-600 dark:text-emerald-400",
     bg: "bg-emerald-500/15",
     label: "Review finished",
   },
   QUESTION_UNASSIGNED: {
     icon: UserPlus,
-    color: "text-amber-400",
+    color: "text-amber-600 dark:text-amber-400",
     bg: "bg-amber-500/15",
     label: "Needs a reviewer",
   },
   REVIEW_REMINDER: {
     icon: Clock,
-    color: "text-sky-400",
+    color: "text-sky-600 dark:text-sky-400",
     bg: "bg-sky-500/15",
     label: "Reminder",
   },

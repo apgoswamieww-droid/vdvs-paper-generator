@@ -251,8 +251,8 @@ function PageThumbnail({ config }: { config: PageConfig }) {
           ))}
         </div>
       </div>
-      <div className="min-w-0 text-[11px] leading-relaxed text-slate-500">
-        <p className="font-semibold text-slate-700">
+      <div className="min-w-0 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="font-semibold text-foreground">
           {config.size} · {config.orientation}
         </p>
         <p>

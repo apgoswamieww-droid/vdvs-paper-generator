@@ -2,13 +2,21 @@
 
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
+import path from "node:path";
+import { readFile } from "node:fs/promises";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import prisma from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/session";
 import { sendEmail, schoolCredentialsEmail } from "@/lib/email";
 import type { EmailResult } from "@/lib/email";
-import type { Medium, PlanTier, School, SchoolBoard, UserRole } from "@prisma/client";
+import { Medium, type PlanTier, type School, type SchoolBoard, type UserRole } from "@prisma/client";
+import {
+  parseSchoolPlanConfig,
+  parseWhiteLabelConfig,
+  type SchoolPlanConfig,
+  type SchoolWhiteLabelConfig,
+} from "@/lib/plans";
 
 // ============================================================
 //  SUPER ADMIN — Platform-level Server Actions
@@ -47,6 +55,8 @@ export type SchoolRow = {
   createdAt: Date;
   teachers: number;
   students: number;
+  planConfig?: SchoolPlanConfig;
+  whiteLabelConfig?: SchoolWhiteLabelConfig;
 };
 
 export type OnboardResult = {
@@ -128,6 +138,8 @@ export async function listAllSchools(): Promise<SchoolRow[]> {
         planTier: true,
         isActive: true,
         createdAt: true,
+        planConfig: true,
+        whiteLabelConfig: true,
       },
     }),
     prisma.user.groupBy({
@@ -147,7 +159,13 @@ export async function listAllSchools(): Promise<SchoolRow[]> {
 
   return schools.map((s) => {
     const counts = bySchoolRole.get(s.id) ?? { teachers: 0, students: 0 };
-    return { ...s, teachers: counts.teachers, students: counts.students };
+    return {
+      ...s,
+      planConfig: parseSchoolPlanConfig(s.planConfig),
+      whiteLabelConfig: parseWhiteLabelConfig(s.whiteLabelConfig),
+      teachers: counts.teachers,
+      students: counts.students,
+    };
   });
 }
 
@@ -314,6 +332,8 @@ export type SchoolDetail = {
     status: string;
     currentPeriodEnd: Date | null;
   } | null;
+  planConfig: SchoolPlanConfig | null;
+  whiteLabelConfig: SchoolWhiteLabelConfig | null;
 };
 
 export async function getSchoolDetail(schoolId: string): Promise<SchoolDetail | null> {
@@ -390,6 +410,8 @@ export async function getSchoolDetail(schoolId: string): Promise<SchoolDetail | 
           currentPeriodEnd: school.subscription.currentPeriodEnd,
         }
       : null,
+    planConfig: parseSchoolPlanConfig(school.planConfig),
+    whiteLabelConfig: parseWhiteLabelConfig(school.whiteLabelConfig),
   };
 }
 
@@ -526,5 +548,424 @@ export async function updateSchool(raw: unknown): Promise<UpdateSchoolResult> {
     return { success: true, school: { id: school.id, name: school.name, slug: school.slug } };
   } catch {
     return { success: false, error: "Could not update the school." };
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  Update School-Specific Plan Overrides & Module Access
+// ─────────────────────────────────────────────────────────
+export async function updateSchoolPlan(input: {
+  schoolId: string;
+  planTier: PlanTier;
+  planConfig: SchoolPlanConfig;
+}) {
+  try {
+    await requireSuperAdmin();
+  } catch {
+    return { success: false, error: "Forbidden: super admin access only." };
+  }
+
+  if (!input.schoolId) return { success: false, error: "School ID is required." };
+
+  try {
+    await prisma.school.update({
+      where: { id: input.schoolId },
+      data: {
+        planTier: input.planTier,
+        planConfig: input.planConfig as any,
+      },
+    });
+
+    revalidatePath("/dashboard/super-admin");
+    return { success: true };
+  } catch {
+    return { success: false, error: "Could not update the school plan." };
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  Update School White-Labeling Configuration
+// ─────────────────────────────────────────────────────────
+export async function updateSchoolWhiteLabel(input: {
+  schoolId: string;
+  whiteLabelConfig: SchoolWhiteLabelConfig;
+}) {
+  try {
+    await requireSuperAdmin();
+  } catch {
+    return { success: false, error: "Forbidden: super admin access only." };
+  }
+
+  if (!input.schoolId) return { success: false, error: "School ID is required." };
+
+  try {
+    await prisma.school.update({
+      where: { id: input.schoolId },
+      data: {
+        whiteLabelConfig: input.whiteLabelConfig as any,
+      },
+    });
+
+    revalidatePath("/dashboard/super-admin");
+    return { success: true };
+  } catch {
+    return { success: false, error: "Could not update white-labeling configuration." };
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  Seed NCERT Science Curriculum into a Specific School
+//  (Strictly scoped to schoolId, fully idempotent)
+// ─────────────────────────────────────────────────────────
+
+type JsonTopic = { name: string };
+type JsonChapter = { name: string; topics: JsonTopic[] };
+type JsonSubject = { name: string; medium: string; chapters: JsonChapter[] };
+type JsonStandard = { standard: string; stream?: string; subjects: JsonSubject[] };
+
+let cachedNcertData: JsonStandard[] | null = null;
+
+async function loadNcertScienceData(): Promise<JsonStandard[]> {
+  if (cachedNcertData) return cachedNcertData;
+  const filePath = path.join(process.cwd(), "ncert_science_seeder.json");
+  const raw = await readFile(filePath, "utf-8");
+  const data = JSON.parse(raw);
+  if (!Array.isArray(data)) {
+    throw new Error("ncert_science_seeder.json must contain an array of standards.");
+  }
+  cachedNcertData = data as JsonStandard[];
+  return cachedNcertData;
+}
+
+function normalizeCurriculumStandard(raw: string): string {
+  return raw.replace(/-/g, " ").trim();
+}
+
+function toCurriculumMedium(raw: string): Medium {
+  const m = raw.trim().toLowerCase();
+  if (m === "gujarati") return Medium.GUJARATI;
+  if (m === "english") return Medium.ENGLISH;
+  throw new Error(`Unsupported medium "${raw}" — expected English or Gujarati.`);
+}
+
+function getGradeOrder(name: string): number | null {
+  const m = name.match(/\d+/);
+  const n = m ? Number.parseInt(m[0], 10) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+function buildSubjectKey(classLevelId: string, name: string, medium: Medium): string {
+  return `${classLevelId}$${name}$${medium}`;
+}
+
+function slugCurriculumSubjectCode(name: string): string {
+  return name
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 20);
+}
+
+function buildChapterKey(subjectId: string, name: string): string {
+  return `${subjectId}$${name}`;
+}
+
+function buildTopicKey(chapterId: string, name: string): string {
+  return `${chapterId}$${name}`;
+}
+
+export type SeedCurriculumResult = {
+  success: boolean;
+  error?: string;
+  message?: string;
+  schoolName?: string;
+  alreadySeeded?: boolean;
+  stats?: {
+    classesCreated: number;
+    subjectsCreated: number;
+    chaptersCreated: number;
+    topicsCreated: number;
+    totalClasses: number;
+    totalSubjects: number;
+  };
+};
+
+export async function seedSchoolCurriculum(input: {
+  schoolId: string;
+}): Promise<SeedCurriculumResult> {
+  try {
+    await requireSuperAdmin();
+  } catch {
+    return { success: false, error: "Forbidden: Super Admin access only." };
+  }
+
+  if (!input.schoolId) {
+    return { success: false, error: "School ID is required." };
+  }
+
+  const school = await prisma.school.findUnique({
+    where: { id: input.schoolId },
+    select: { id: true, name: true, slug: true },
+  });
+
+  if (!school) {
+    return { success: false, error: "School not found." };
+  }
+
+  let data: JsonStandard[];
+  try {
+    data = await loadNcertScienceData();
+  } catch (err: any) {
+    return {
+      success: false,
+      error: `Could not load ncert_science_seeder.json: ${err?.message || "File error"}`,
+    };
+  }
+
+  try {
+    const result = await prisma.$transaction(
+      async (tx) => {
+        // ──────────────────────────────────────────────
+        // 1. ClassLevels for this school
+        // ──────────────────────────────────────────────
+        const classNames = data.map((e) => normalizeCurriculumStandard(e.standard));
+        const existingClasses = await tx.classLevel.findMany({
+          where: { schoolId: school.id },
+          select: { id: true, name: true, order: true },
+        });
+        const classByName = new Map(existingClasses.map((c) => [c.name, c]));
+        const maxOrder = existingClasses.reduce((max, c) => Math.max(max, c.order), 0);
+
+        const missingClassNames = classNames.filter((n) => !classByName.has(n));
+        const createdClasses = missingClassNames.length
+          ? await tx.classLevel.createManyAndReturn({
+              data: missingClassNames.map((name, idx) => ({
+                name,
+                order: getGradeOrder(name) ?? maxOrder + idx + 1,
+                schoolId: school.id,
+              })),
+            })
+          : [];
+
+        const classIdByName = new Map<string, string>();
+        for (const c of existingClasses) classIdByName.set(c.name, c.id);
+        for (const c of createdClasses) classIdByName.set(c.name, c.id);
+
+        // ──────────────────────────────────────────────
+        // 2. Subjects for this school
+        // ──────────────────────────────────────────────
+        const existingSubjects = await tx.subject.findMany({
+          where: { schoolId: school.id },
+          select: { id: true, name: true, medium: true, classLevelId: true, code: true },
+        });
+        const subjectIdByKey = new Map<string, string>();
+        for (const s of existingSubjects) {
+          subjectIdByKey.set(buildSubjectKey(s.classLevelId, s.name, s.medium), s.id);
+        }
+
+        // Bilingual pair codes: English and Gujarati pairs share the same code
+        const codeByKey = new Map<string, string>();
+        const usedCodeByClass = new Map<string, Set<string>>();
+        for (const entry of data) {
+          const classId = classIdByName.get(normalizeCurriculumStandard(entry.standard));
+          if (!classId) continue;
+          const used = usedCodeByClass.get(classId) ?? new Set<string>();
+          usedCodeByClass.set(classId, used);
+          for (let i = 0; i + 1 < entry.subjects.length; i += 2) {
+            const en = entry.subjects[i];
+            const guj = entry.subjects[i + 1];
+            if (en.medium !== "English" || guj.medium !== "Gujarati") continue;
+            const base = slugCurriculumSubjectCode(en.name);
+            let code = base;
+            for (let n = 2; used.has(code); n++) code = `${base.slice(0, 17)}-${n}`;
+            used.add(code);
+            codeByKey.set(buildSubjectKey(classId, en.name, Medium.ENGLISH), code);
+            codeByKey.set(buildSubjectKey(classId, guj.name, Medium.GUJARATI), code);
+          }
+        }
+
+        // Backfill missing pair codes on any existing subjects
+        for (const s of existingSubjects) {
+          const code = codeByKey.get(buildSubjectKey(s.classLevelId, s.name, s.medium));
+          if (code && s.code !== code) {
+            await tx.subject.update({ where: { id: s.id }, data: { code } });
+          }
+        }
+
+        const missingSubjects: Array<{
+          classLevelId: string;
+          name: string;
+          medium: Medium;
+          code: string | null;
+          schoolId: string;
+        }> = [];
+
+        for (const entry of data) {
+          const classId = classIdByName.get(normalizeCurriculumStandard(entry.standard));
+          if (!classId) continue;
+          for (const sub of entry.subjects) {
+            const medium = toCurriculumMedium(sub.medium);
+            const key = buildSubjectKey(classId, sub.name, medium);
+            if (!subjectIdByKey.has(key)) {
+              missingSubjects.push({
+                classLevelId: classId,
+                name: sub.name,
+                medium,
+                code: codeByKey.get(key) ?? null,
+                schoolId: school.id,
+              });
+            }
+          }
+        }
+
+        const createdSubjects = missingSubjects.length
+          ? await tx.subject.createManyAndReturn({
+              data: missingSubjects,
+            })
+          : [];
+
+        for (const s of createdSubjects) {
+          subjectIdByKey.set(buildSubjectKey(s.classLevelId, s.name, s.medium), s.id);
+        }
+
+        // ──────────────────────────────────────────────
+        // 3. Chapters
+        // ──────────────────────────────────────────────
+        const subjectIds = [...subjectIdByKey.values()];
+        const existingChapters = await tx.chapter.findMany({
+          where: { subjectId: { in: subjectIds } },
+          select: { id: true, name: true, subjectId: true },
+        });
+        const chapterIdByKey = new Map<string, string>();
+        for (const c of existingChapters) {
+          chapterIdByKey.set(buildChapterKey(c.subjectId, c.name), c.id);
+        }
+
+        const missingChapters: Array<{
+          subjectId: string;
+          name: string;
+          order: number;
+          medium: Medium;
+        }> = [];
+
+        for (const entry of data) {
+          const classId = classIdByName.get(normalizeCurriculumStandard(entry.standard));
+          if (!classId) continue;
+          for (const sub of entry.subjects) {
+            const medium = toCurriculumMedium(sub.medium);
+            const subjectId = subjectIdByKey.get(buildSubjectKey(classId, sub.name, medium));
+            if (!subjectId) continue;
+            sub.chapters.forEach((ch, idx) => {
+              const key = buildChapterKey(subjectId, ch.name);
+              if (!chapterIdByKey.has(key)) {
+                missingChapters.push({
+                  subjectId,
+                  name: ch.name,
+                  order: idx + 1,
+                  medium,
+                });
+              }
+            });
+          }
+        }
+
+        const createdChapters = missingChapters.length
+          ? await tx.chapter.createManyAndReturn({
+              data: missingChapters,
+            })
+          : [];
+
+        for (const c of createdChapters) {
+          chapterIdByKey.set(buildChapterKey(c.subjectId, c.name), c.id);
+        }
+
+        // ──────────────────────────────────────────────
+        // 4. Topics
+        // ──────────────────────────────────────────────
+        const chapterIds = [...chapterIdByKey.values()];
+        const existingTopics = await tx.topic.findMany({
+          where: { chapterId: { in: chapterIds } },
+          select: { id: true, name: true, chapterId: true },
+        });
+        const existingTopicKeys = new Set(
+          existingTopics.map((t) => buildTopicKey(t.chapterId, t.name))
+        );
+
+        const missingTopics: Array<{ chapterId: string; name: string; order: number }> = [];
+        for (const entry of data) {
+          const classId = classIdByName.get(normalizeCurriculumStandard(entry.standard));
+          if (!classId) continue;
+          for (const sub of entry.subjects) {
+            const medium = toCurriculumMedium(sub.medium);
+            const subjectId = subjectIdByKey.get(buildSubjectKey(classId, sub.name, medium));
+            if (!subjectId) continue;
+            for (const ch of sub.chapters) {
+              const chapterId = chapterIdByKey.get(buildChapterKey(subjectId, ch.name));
+              if (!chapterId) continue;
+              ch.topics.forEach((t, idx) => {
+                const key = buildTopicKey(chapterId, t.name);
+                if (!existingTopicKeys.has(key)) {
+                  missingTopics.push({ chapterId, name: t.name, order: idx + 1 });
+                  existingTopicKeys.add(key);
+                }
+              });
+            }
+          }
+        }
+
+        const createdTopicsCount = missingTopics.length;
+        if (missingTopics.length > 0) {
+          await tx.topic.createMany({ data: missingTopics });
+        }
+
+        const classesCreated = createdClasses.length;
+        const subjectsCreated = createdSubjects.length;
+        const chaptersCreated = createdChapters.length;
+        const topicsCreated = createdTopicsCount;
+
+        const isAlreadySeeded =
+          classesCreated === 0 &&
+          subjectsCreated === 0 &&
+          chaptersCreated === 0 &&
+          topicsCreated === 0;
+
+        return {
+          classesCreated,
+          subjectsCreated,
+          chaptersCreated,
+          topicsCreated,
+          totalClasses: existingClasses.length + classesCreated,
+          totalSubjects: existingSubjects.length + subjectsCreated,
+          isAlreadySeeded,
+        };
+      },
+      { maxWait: 20000, timeout: 120000 }
+    );
+
+    revalidatePath("/dashboard/super-admin");
+
+    if (result.isAlreadySeeded) {
+      return {
+        success: true,
+        alreadySeeded: true,
+        schoolName: school.name,
+        message: `Curriculum is already fully seeded for "${school.name}". All standards, subjects, chapters, and topics are up-to-date!`,
+        stats: result,
+      };
+    }
+
+    return {
+      success: true,
+      alreadySeeded: false,
+      schoolName: school.name,
+      message: `Successfully seeded NCERT Science curriculum into "${school.name}"! Created ${result.classesCreated} classes, ${result.subjectsCreated} subjects, ${result.chaptersCreated} chapters, and ${result.topicsCreated} topics.`,
+      stats: result,
+    };
+  } catch (error: any) {
+    console.error("Failed to seed school curriculum:", error);
+    return {
+      success: false,
+      error: error?.message || "Failed to seed curriculum into school.",
+    };
   }
 }

@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 import { useNotifications, timeAgo } from "@/components/dashboard/use-notifications";
 import { metaFor } from "@/components/dashboard/notification-meta";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: "Super Admin",
@@ -95,8 +96,11 @@ export function DashboardHeader({ avatarUrl }: { avatarUrl?: string | null }) {
       {/* Left: desktop spacer */}
       <div className="hidden lg:block" />
 
-      {/* Right: notification + profile */}
-      <div className="flex items-center gap-2">
+      {/* Right: theme toggle + notification + profile */}
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* ── Dark / Light / System Mode Toggle ── */}
+        <ThemeToggle />
+
         {/* ── Notification Bell Dropdown ── */}
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -124,7 +128,7 @@ export function DashboardHeader({ avatarUrl }: { avatarUrl?: string | null }) {
                   <button
                     type="button"
                     onClick={() => void markAllRead()}
-                    className="rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-bold text-secondary hover:bg-secondary/25"
+                    className="rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-secondary hover:bg-secondary/25 transition-colors"
                   >
                     Mark all read
                   </button>

@@ -200,8 +200,8 @@ export function OCRDialog({
         />
 
         {!image && !busy && (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-zinc-700 p-6 text-center">
-            <ScanText className="size-6 text-zinc-500" />
+          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-6 text-center">
+            <ScanText className="size-6 text-muted-foreground" />
             <p className="text-xs text-muted-foreground">
               Paste a screenshot anywhere on this dialog, or upload a file.
             </p>
@@ -221,10 +221,10 @@ export function OCRDialog({
             <img
               src={image}
               alt="Original image"
-              className="max-h-48 w-full rounded-lg border border-zinc-800 object-contain"
+              className="max-h-48 w-full rounded-lg border border-border object-contain"
             />
             {done ? (
-              <p className="text-[11px] text-zinc-600">
+              <p className="text-[11px] text-muted-foreground">
                 Original screenshot kept for reference — closing discards it.
               </p>
             ) : (
@@ -245,8 +245,8 @@ export function OCRDialog({
         )}
 
         {busy && (
-          <div className="flex flex-col items-center gap-2 rounded-lg border border-zinc-800 p-6 text-center">
-            <LoaderCircle className="size-5 animate-spin text-indigo-400" />
+          <div className="flex flex-col items-center gap-2 rounded-lg border border-border p-6 text-center">
+            <LoaderCircle className="size-5 animate-spin text-primary" />
             <p className="text-xs text-muted-foreground">
               Reading text… this can take a few seconds.
             </p>
@@ -255,15 +255,15 @@ export function OCRDialog({
 
         {done && extracted && (
           <div className="space-y-2">
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300">
               Text extracted and inserted at the cursor. Check it against the
               image above — close to discard the preview.
             </div>
-            <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-2.5">
-              <p className="mb-1 text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+            <div className="rounded-lg border border-border bg-muted/40 p-2.5">
+              <p className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                 Extracted text
               </p>
-              <div className="max-h-40 overflow-y-auto whitespace-pre-wrap text-xs leading-5 text-zinc-200">
+              <div className="max-h-40 overflow-y-auto whitespace-pre-wrap text-xs leading-5 text-foreground">
                 {extracted}
               </div>
             </div>

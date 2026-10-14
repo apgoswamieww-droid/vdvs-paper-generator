@@ -569,7 +569,7 @@ export function UsersClient({
                     setForm({ ...form, role: typeof v === "string" ? v : "STUDENT" })
                   }
                 >
-                  <SelectTrigger className="w-full bg-slate-950">
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -600,7 +600,7 @@ export function UsersClient({
                   value={form.classLevelId || null}
                   onValueChange={(v) => setForm({ ...form, classLevelId: typeof v === "string" ? v : "" })}
                 >
-                  <SelectTrigger className="w-full bg-slate-950">
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="No class" />
                   </SelectTrigger>
                   <SelectContent>
@@ -651,7 +651,7 @@ export function UsersClient({
                 value={editForm.role}
                 onValueChange={(v) => setEditForm({ ...editForm, role: typeof v === "string" ? v : "STUDENT" })}
               >
-                <SelectTrigger className="w-full bg-slate-950">
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -681,7 +681,7 @@ export function UsersClient({
                   value={editForm.classLevelId || null}
                   onValueChange={(v) => setEditForm({ ...editForm, classLevelId: typeof v === "string" ? v : "" })}
                 >
-                  <SelectTrigger className="w-full bg-slate-950">
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="No class" />
                   </SelectTrigger>
                   <SelectContent>
@@ -722,7 +722,7 @@ export function UsersClient({
                 <p className="font-[Nunito] text-sm font-semibold text-emerald-300">
                   Temporary password (shown once):
                 </p>
-                <p className="mt-2 rounded-md bg-slate-950 px-3 py-2 font-mono text-lg text-emerald-300">
+                <p className="mt-2 rounded-md bg-muted px-3 py-2 font-mono text-lg text-emerald-600 dark:text-emerald-300">
                   {tempPassword}
                 </p>
                 <Button variant="outline" size="sm" className="mt-3 gap-1.5 font-[Nunito] text-xs" onClick={() => void copyTemp()}>

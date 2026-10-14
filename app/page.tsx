@@ -2,33 +2,62 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { GraduationCap, FileText, HelpCircle, Shield, Zap, ArrowRight } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 export default function HomePage() {
   return (
     <main className="flex min-h-screen flex-col">
+      {/* ── Top Header ── */}
+      <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-secondary shadow-md group-hover:scale-105 transition-transform">
+              <GraduationCap className="h-5 w-5" />
+            </div>
+            <span className="font-[Rasa] text-xl font-bold tracking-tight text-foreground">
+              School<span className="text-secondary font-extrabold">PaperGen</span>
+            </span>
+          </Link>
+
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
+            <Link href="/login">
+              <Button variant="ghost" size="sm" className="font-semibold text-foreground hover:text-primary">
+                Sign In
+              </Button>
+            </Link>
+            <Link href="/register">
+              <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold shadow-sm">
+                Get Started
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
       {/* ── Hero ── */}
       <section className="relative flex flex-1 flex-col items-center justify-center px-4 py-20 text-center">
         {/* background glow */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute left-1/2 top-0 h-[600px] w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20 blur-[120px]" />
-          <div className="absolute bottom-0 right-0 h-[400px] w-[400px] translate-x-1/4 translate-y-1/4 rounded-full bg-secondary/10 blur-[100px]" />
+          <div className="absolute left-1/2 top-0 h-[600px] w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/15 blur-[120px]" />
+          <div className="absolute bottom-0 right-0 h-[400px] w-[400px] translate-x-1/4 translate-y-1/4 rounded-full bg-secondary/15 blur-[100px]" />
         </div>
 
         <div className="relative z-10 space-y-8 max-w-3xl">
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-secondary/30 bg-secondary/10 px-4 py-1.5 text-sm font-medium text-secondary backdrop-blur-sm">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-secondary" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-secondary/40 bg-secondary/15 px-4 py-1.5 text-sm font-semibold text-foreground backdrop-blur-sm shadow-xs">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />
             Multi-Tenant SaaS — School Edition
           </div>
 
           {/* Logo + Title */}
           <div className="flex flex-col items-center gap-5">
-            <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-primary shadow-2xl shadow-primary/40 ring-2 ring-secondary/20">
+            <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-primary shadow-2xl shadow-primary/40 ring-2 ring-secondary/30">
               <GraduationCap className="h-10 w-10 text-secondary" />
             </div>
             <h1 className="font-[Rasa] text-5xl font-bold tracking-tight md:text-7xl">
               School
-              <span className="bg-gradient-to-r from-secondary via-amber-300 to-secondary bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 bg-clip-text text-transparent dark:from-secondary dark:via-amber-300 dark:to-secondary">
                 PaperGen
               </span>
             </h1>
@@ -44,7 +73,7 @@ export default function HomePage() {
             <Link href="/register">
               <Button
                 size="lg"
-                className="bg-secondary px-10 text-sm font-bold text-primary shadow-lg shadow-secondary/20 hover:bg-secondary/90"
+                className="bg-primary text-primary-foreground px-10 text-sm font-bold shadow-lg shadow-primary/20 hover:bg-primary/90"
               >
                 Get Started Free
                 <ArrowRight className="ml-2 h-4 w-4" />
@@ -54,7 +83,7 @@ export default function HomePage() {
               <Button
                 variant="outline"
                 size="lg"
-                className="border-secondary/30 px-10 text-sm font-semibold text-secondary hover:bg-secondary/10"
+                className="border-border px-10 text-sm font-semibold text-foreground hover:bg-muted"
               >
                 Sign In
               </Button>

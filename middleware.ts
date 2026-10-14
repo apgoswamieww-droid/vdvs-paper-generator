@@ -29,14 +29,16 @@ function isAllowed(pathname: string, role: Role): boolean {
       // audit views (tenant filter is derived per page, never trusted from input).
       return (
         pathname.startsWith("/dashboard/super-admin") ||
-        pathname.startsWith("/dashboard/admin")
+        pathname.startsWith("/dashboard/admin") ||
+        pathname.startsWith("/dashboard/teacher/questions/review")
       );
     case "SCHOOL_ADMIN":
       // Any dashboard area EXCEPT the platform panel and the other portals.
       return (
         pathname.startsWith("/dashboard") &&
         !pathname.startsWith("/dashboard/super-admin") &&
-        !pathname.startsWith("/dashboard/teacher") &&
+        (!pathname.startsWith("/dashboard/teacher") ||
+          pathname.startsWith("/dashboard/teacher/questions/review")) &&
         !pathname.startsWith("/dashboard/student")
       );
     case "TEACHER":
@@ -65,7 +67,7 @@ export default auth((req) => {
     "/_next",
     "/favicon.ico",
   ];
-  const isPublic = publicPaths.some((p) => pathname === p || pathname.startsWith(p));
+  const isPublic = pathname === "/" || publicPaths.some((p) => pathname === p || pathname.startsWith(p));
 
   // Not logged in
   if (!isLoggedIn) {

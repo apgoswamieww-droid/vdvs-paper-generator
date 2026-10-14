@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SessionProvider } from "@/components/auth/session-provider";
-import { Toaster } from "sonner";
+import { ThemeProvider } from "@/components/theme/theme-provider";
+import { AppToaster } from "@/components/theme/app-toaster";
 
 export const metadata: Metadata = {
   title: {
@@ -39,7 +40,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -50,22 +51,15 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <SessionProvider>
-          {children}
-          <Toaster
-            theme="dark"
-            position="top-right"
-            richColors
-            closeButton
-            duration={4000}
-            toastOptions={{
-              style: {
-                background: "oklch(0.14 0.025 280)",
-                border: "1px solid oklch(0.22 0.025 280)",
-                color: "oklch(0.95 0.005 90)",
-                fontFamily: "Nunito, sans-serif",
-              },
-            }}
-          />
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            {children}
+            <AppToaster />
+          </ThemeProvider>
         </SessionProvider>
       </body>
     </html>

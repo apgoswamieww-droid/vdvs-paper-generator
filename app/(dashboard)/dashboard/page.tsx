@@ -30,12 +30,12 @@ export const metadata: Metadata = {
 };
 
 const STATUS_BADGE: Record<string, string> = {
-  DRAFT: "bg-amber-500/15 text-amber-400 border-amber-500/20",
-  PUBLISHED: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
-  ARCHIVED: "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
-  SCHEDULED: "bg-blue-500/15 text-blue-400 border-blue-500/20",
-  ACTIVE: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
-  CLOSED: "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
+  DRAFT: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
+  PUBLISHED: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+  ARCHIVED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-500/30",
+  SCHEDULED: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
+  ACTIVE: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+  CLOSED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-500/30",
 };
 
 const PAPER_STATUS_LABELS: Record<string, string> = {
@@ -78,7 +78,7 @@ export default async function DashboardPage() {
       value: data.stats.students,
       icon: GraduationCap,
       href: "/dashboard/admin/users",
-      color: "text-emerald-400",
+      color: "text-emerald-600 dark:text-emerald-400",
       bg: "bg-emerald-500/10",
     },
     {
@@ -86,7 +86,7 @@ export default async function DashboardPage() {
       value: data.stats.papers,
       icon: FileText,
       href: "/dashboard/papers",
-      color: "text-amber-400",
+      color: "text-amber-600 dark:text-amber-400",
       bg: "bg-amber-500/10",
     },
     {
@@ -94,7 +94,7 @@ export default async function DashboardPage() {
       value: data.stats.questions,
       icon: HelpCircle,
       href: "/dashboard/questions",
-      color: "text-violet-400",
+      color: "text-violet-600 dark:text-violet-400",
       bg: "bg-violet-500/10",
     },
   ];
@@ -262,18 +262,18 @@ export default async function DashboardPage() {
             ) : (
               <>
                 <div className="flex items-baseline gap-2">
-                  <span className="font-[Rasa] text-3xl font-bold text-amber-400">
+                  <span className="font-[Rasa] text-3xl font-bold text-amber-600 dark:text-amber-400">
                     {data.pendingAiQuestions}
                   </span>
                   <span className="text-sm text-muted-foreground">awaiting teacher review</span>
                 </div>
                 <div className="flex gap-4 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
-                    <ClipboardCheck className="h-3.5 w-3.5 text-emerald-400" />
+                    <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     {data.aiApprovedTotal} approved
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-rose-400" />
+                    <span className="h-2 w-2 rounded-full bg-rose-500 dark:bg-rose-400" />
                     {data.aiRejectedTotal} rejected
                   </span>
                 </div>

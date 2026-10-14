@@ -21,7 +21,29 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { KaTeXRenderer } from "@/components/shared/katex-text";
 import { HeaderRenderer } from "@/components/paper/header-renderer";
-import { Repeat2, Settings, Trash2, Languages } from "lucide-react";
+import {
+  Repeat2,
+  Settings,
+  Trash2,
+  Languages,
+  Save,
+  ArrowRight,
+  Download,
+  GraduationCap,
+  Presentation,
+  Loader2,
+  CheckCircle2,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { downloadPaperExport } from "@/lib/paper-export-client";
+import { downloadPaperPptx } from "@/lib/paper-pptx-export";
 import { PageSettingsEditor } from "@/components/paper/page-settings-editor";
 import { PaperPreview } from "@/components/paper/paper-preview";
 import { PresetManualUI } from "@/components/paper/preset-manual-ui";
@@ -34,7 +56,13 @@ import {
   type TaxonomyNode,
   type QuestionListDTO,
 } from "../../questions/actions";
-import { createManualPaper, createBlueprintPaper, saveHeaderTemplate, type HeaderTemplateDTO } from "../actions";
+import {
+  createManualPaper,
+  createBlueprintPaper,
+  saveHeaderTemplate,
+  publishPaper,
+  type HeaderTemplateDTO,
+} from "../actions";
 import { EXAM_PRESETS, type ExamPreset } from "@/lib/exam-presets";
 import { MAX_SETS, SET_LABELS, normalizeSetCount } from "@/lib/paper-sets";
 import type { ActionState } from "@/lib/validations";
@@ -152,7 +180,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
   // ---- Wizard State ----
   const [wizardStep, setWizardStep] = useState<"examSelection" | "examConfig" | "builder">("examSelection");
   const [wizardPresetId, setWizardPresetId] = useState<string>("");
-  const [wizardLanguages, setWizardLanguages] = useState<string[]>([]);
+  const [wizardLanguages, setWizardLanguages] = useState<string[]>(["ENGLISH"]);
   const [availableDbCount, setAvailableDbCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -219,6 +247,14 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
   // preview can render them without re-searching.
   const [questionDetails, setQuestionDetails] = useState<Record<string, QuestionListDTO>>({});
   const [replaceTarget, setReplaceTarget] = useState<{ sectionId: string; questionId: string } | null>(null);
+
+  // ---- Next Steps & Saving State ----
+  const [createdPaperId, setCreatedPaperId] = useState<string | null>(null);
+  const [isSavingAction, setIsSavingAction] = useState(false);
+  const [nextStepsOpen, setNextStepsOpen] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [generatingPpt, setGeneratingPpt] = useState(false);
+  const [creatingMockTest, setCreatingMockTest] = useState(false);
 
   // ---- Blueprint Mode State ----
   const [bpClassLevelId, setBpClassLevelId] = useState("");
@@ -524,7 +560,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
   // Prefills duration / marks / instructions, the exam's branded heading and
   // the section (or blueprint-rule) structure. Picked questions are never
   // discarded — the structure is only replaced while the builder is empty.
-  function applyExamPreset(preset: ExamPreset) {
+  function applyExamPreset(preset: ExamPreset, targetMode?: "manual" | "blueprint") {
     startPresetTransition(async () => {
       try {
         setDuration(String(preset.duration));
@@ -548,7 +584,8 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
           setHeaderTemplateId(saved.id);
         }
 
-        if (mode === "manual") {
+        const effectiveMode = targetMode ?? mode;
+        if (effectiveMode === "manual") {
           if (sections.every((s) => s.questionIds.length === 0)) {
             const next = preset.sections.map((s) => ({
               id: newSectionId(),
@@ -592,8 +629,23 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
     });
   }
 
-  // ---- Submit ----
-  async function handleSubmit() {
+  // ---- Persist Paper (Create or retrieve existing) ----
+  async function persistPaper(): Promise<string | null> {
+    if (createdPaperId) {
+      return createdPaperId;
+    }
+
+    if (!title.trim()) {
+      toast.error("Please enter a paper title before continuing.");
+      return null;
+    }
+
+    const totalQuestions = sections.reduce((sum, s) => sum + s.questionIds.length, 0);
+    if (mode === "manual" && totalQuestions === 0) {
+      toast.error("Please select questions before proceeding.");
+      return null;
+    }
+
     setActionState(null);
 
     const baseMeta = {
@@ -613,16 +665,34 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
     let result: ActionState;
 
     if (mode === "manual") {
+      // Filter out empty sections (e.g. preset sections with 0 questions like Numerical when only MCQs are picked)
+      const nonEmpties = sections.filter((s) => s.questionIds.length > 0);
+      if (nonEmpties.length === 0) {
+        toast.error("Please select at least one question before proceeding.");
+        return null;
+      }
+
+      // Format section titles nicely (if a subject only has 1 section with questions, simplify e.g. "Physics — MCQ" to "Physics")
+      const activeSections = nonEmpties.map((s) => {
+        const subjectPrefix = s.title.split(" — ")[0];
+        const otherSectionsForSubject = nonEmpties.filter(
+          (other) => other.id !== s.id && other.title.startsWith(subjectPrefix)
+        );
+        const cleanTitle = otherSectionsForSubject.length === 0 ? subjectPrefix : s.title;
+
+        return {
+          title: cleanTitle,
+          instructions: s.instructions || undefined,
+          negativeMarks: s.negativeMarks ? Number(s.negativeMarks) : undefined,
+          questionIds: s.questionIds,
+        };
+      });
+
       const payload = {
         ...baseMeta,
         generationMode: "MANUAL" as const,
         subjectId: subjectId || undefined,
-        sections: sections.map((s) => ({
-          title: s.title,
-          instructions: s.instructions || undefined,
-          negativeMarks: s.negativeMarks ? Number(s.negativeMarks) : undefined,
-          questionIds: s.questionIds,
-        })),
+        sections: activeSections,
       };
       const fd = new FormData();
       fd.append("payload", JSON.stringify(payload));
@@ -630,7 +700,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
 
       if (result.success && wizardLanguages.length > 1) {
         try {
-          const ids = sections.flatMap((s) => s.questionIds);
+          const ids = activeSections.flatMap((s) => s.questionIds);
           const map = await getTranslationMap(ids);
           const targetMediumName = swapTarget === "GUJARATI" ? "Gujarati" : "English";
 
@@ -639,7 +709,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
             title: `${title} (${targetMediumName})`,
             generationMode: "MANUAL" as const,
             subjectId: subjectId || undefined,
-            sections: sections.map((s) => ({
+            sections: activeSections.map((s) => ({
               title: s.title,
               instructions: s.instructions || undefined,
               negativeMarks: s.negativeMarks ? Number(s.negativeMarks) : undefined,
@@ -686,7 +756,152 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
 
     setActionState(result);
     if (result.success && result.id) {
-      router.push(`/dashboard/papers/${result.id}`);
+      setCreatedPaperId(result.id);
+      return result.id;
+    } else {
+      const errMsg = !result.success ? result.error : "Failed to create paper.";
+      toast.error(errMsg);
+      return null;
+    }
+  }
+
+  // ---- Two Main Actions: Save Paper or Next Step ----
+  async function handleSaveAndNext(action: "save" | "next") {
+    setIsSavingAction(true);
+    try {
+      const id = await persistPaper();
+      if (!id) return;
+
+      if (action === "save") {
+        toast.success("Paper saved successfully!");
+        router.push(`/dashboard/papers/${id}`);
+      } else {
+        // Open modal offering 3 next steps
+        setNextStepsOpen(true);
+      }
+    } catch (err: any) {
+      console.error("Save error:", err);
+      toast.error(err?.message || "An error occurred while saving the paper.");
+    } finally {
+      setIsSavingAction(false);
+    }
+  }
+
+  async function handleSubmit() {
+    await handleSaveAndNext("save");
+  }
+
+  // ---- Next Step Option 1: Complete Paper PDF ----
+  async function handleDownloadPdf() {
+    const id = createdPaperId || (await persistPaper());
+    if (!id) return;
+    setDownloadingPdf(true);
+    try {
+      toast.info("Generating complete paper PDF...");
+      await downloadPaperExport({
+        paperId: id,
+        paperTitle: title || "Exam_Paper",
+        documentType: "paper",
+        format: "pdf",
+        includeAnswerKey: true,
+        pageOverrides: pageConfig,
+        setCount,
+      });
+      toast.success("Complete paper PDF downloaded successfully!");
+    } catch (err: any) {
+      console.error("PDF export error:", err);
+      toast.error(err?.message || "Failed to generate paper PDF.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
+  // ---- Next Step Option 2: Online Mock Tests for Students ----
+  async function handleCreateOnlineMockTest() {
+    const id = createdPaperId || (await persistPaper());
+    if (!id) return;
+    setCreatingMockTest(true);
+    try {
+      toast.info("Publishing paper for online mock test...");
+      const res = await publishPaper(id);
+      if (!res.success) {
+        toast.error(res.error || "Failed to publish paper for mock test.");
+        return;
+      }
+      toast.success("Paper published! Redirecting to assignment creator...");
+      router.push(`/dashboard/teacher/assignments/new?paperId=${id}`);
+    } catch (err: any) {
+      console.error("Mock test setup error:", err);
+      toast.error(err?.message || "Failed to initiate online mock test.");
+    } finally {
+      setCreatingMockTest(false);
+    }
+  }
+
+  // ---- Next Step Option 3: Create PPT of Selected Questions ----
+  async function handleGeneratePpt() {
+    setGeneratingPpt(true);
+    try {
+      toast.info("Preparing questions for PowerPoint presentation...");
+
+      const allIds = sections.flatMap((s) => s.questionIds);
+      if (allIds.length === 0) {
+        toast.error("No questions selected to generate PowerPoint.");
+        return;
+      }
+
+      const missingIds = allIds.filter((id) => !questionDetails[id]);
+      let details = { ...questionDetails };
+      if (missingIds.length > 0) {
+        const fetched = await getQuestionsByIds(missingIds);
+        for (const q of fetched) {
+          details[q.id] = q;
+        }
+        setQuestionDetails(details);
+      }
+
+      const nonEmpties = sections.filter((sec) => sec.questionIds.length > 0);
+      const pptSections = nonEmpties.map((sec) => {
+        const subjectPrefix = sec.title.split(" — ")[0];
+        const otherSectionsForSubject = nonEmpties.filter(
+          (other) => other.id !== sec.id && other.title.startsWith(subjectPrefix)
+        );
+        const cleanTitle = otherSectionsForSubject.length === 0 ? subjectPrefix : sec.title;
+        return {
+          title: cleanTitle,
+          questions: sec.questionIds
+            .map((id) => details[id])
+            .filter(Boolean)
+            .map((q) => ({
+              id: q.id,
+              code: q.code,
+              questionText: q.questionText,
+              questionType: q.questionType,
+              marks: q.marks,
+              options: q.options as any,
+              answerKey: q.answerKey,
+              explanation: q.explanation,
+            })),
+        };
+      });
+
+      const preset = EXAM_PRESETS.find((p) => p.id === presetId);
+
+      await downloadPaperPptx({
+        title: title || "Exam Question Presentation",
+        examName: preset?.name || "JEE Mains",
+        totalMarks: totalMarks ? Number(totalMarks) : undefined,
+        duration: duration ? Number(duration) : undefined,
+        sections: pptSections,
+        includeSolutionSlides: true,
+      });
+
+      toast.success("PowerPoint presentation generated and downloaded!");
+    } catch (err: any) {
+      console.error("PPT generation error:", err);
+      toast.error(err?.message || "Failed to generate PPT presentation.");
+    } finally {
+      setGeneratingPpt(false);
     }
   }
 
@@ -715,6 +930,9 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
               className="cursor-pointer hover:border-primary transition-colors"
               onClick={() => {
                 setWizardPresetId(preset.id);
+                if (wizardLanguages.length === 0) {
+                  setWizardLanguages(["ENGLISH"]);
+                }
                 setWizardStep("examConfig");
               }}
             >
@@ -723,7 +941,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
                 <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{preset.fullName}</p>
               </CardHeader>
               <CardContent>
-                <p className="text-sm text-slate-500">{preset.note}</p>
+                <p className="text-sm text-muted-foreground">{preset.note}</p>
               </CardContent>
             </Card>
           ))}
@@ -736,7 +954,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
               <p className="text-xs text-muted-foreground mt-1">Start from scratch</p>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-slate-500">Build your own paper structure manually or with your own blueprint rules.</p>
+              <p className="text-sm text-muted-foreground">Build your own paper structure manually or with your own blueprint rules.</p>
             </CardContent>
           </Card>
         </div>
@@ -747,6 +965,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
   if (wizardStep === "examConfig") {
     const selectedPreset = EXAM_PRESETS.find(p => p.id === wizardPresetId);
     const totalQ = selectedPreset?.sections.reduce((n, s) => n + s.count, 0) || 0;
+    const hasLanguageSelected = wizardLanguages.length > 0;
     
     return (
       <div className="space-y-8 max-w-2xl mx-auto py-8">
@@ -759,22 +978,33 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
                   Required by Preset: {totalQ}
                 </div>
                 {availableDbCount !== null && (
-                  <div className="inline-flex px-3 py-1.5 bg-indigo-500/10 border border-indigo-500/20 rounded-md text-sm font-medium text-indigo-600 dark:text-indigo-400">
-                    Total Available in DB: {availableDbCount}
+                  <div className={`inline-flex px-3 py-1.5 rounded-md text-sm font-medium border ${
+                    !hasLanguageSelected 
+                      ? "bg-muted border-border text-muted-foreground" 
+                      : "bg-indigo-500/10 border-indigo-500/20 text-indigo-600 dark:text-indigo-400"
+                  }`}>
+                    Total Available in DB: {hasLanguageSelected ? availableDbCount : "Select language"}
                   </div>
                 )}
               </div>
             )}
         </div>
         
-        <Card>
+        <Card className={!hasLanguageSelected ? "border-amber-500/50" : ""}>
           <CardHeader>
-            <CardTitle className="text-base">Step 1: Select Language(s)</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Step 1: Select Language(s)</CardTitle>
+              {!hasLanguageSelected && (
+                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                  * Required: select at least one language
+                </span>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex gap-6">
               {["ENGLISH", "GUJARATI"].map((lang) => (
-                <label key={lang} className="flex items-center gap-2 cursor-pointer">
+                <label key={lang} className="flex items-center gap-2 cursor-pointer select-none">
                   <Checkbox 
                     checked={wizardLanguages.includes(lang)}
                     onCheckedChange={(checked) => {
@@ -785,12 +1015,17 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
                       }
                     }}
                   />
-                  <span>{lang === "ENGLISH" ? "English" : "Gujarati"}</span>
+                  <span className="font-medium">{lang === "ENGLISH" ? "English" : "Gujarati"}</span>
                 </label>
               ))}
             </div>
+            {!hasLanguageSelected && (
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-md text-xs text-amber-700 dark:text-amber-300">
+                Please select at least one language (English or Gujarati) to continue with paper generation.
+              </div>
+            )}
             {wizardLanguages.includes("ENGLISH") && wizardLanguages.includes("GUJARATI") && (
-              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-md text-sm text-amber-700">
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-md text-sm text-amber-700 dark:text-amber-300">
                 <p>You are selecting multi language feature, it means the only question will be visible to you that is available in selected language.</p>
                 <p className="mt-1 text-xs opacity-80">તમે બહુવિધ ભાષા સુવિધા પસંદ કરી રહ્યા છો, તેનો અર્થ એ છે કે તમને ફક્ત તે જ પ્રશ્નો દેખાશે જે પસંદ કરેલ બંને ભાષામાં ઉપલબ્ધ છે.</p>
               </div>
@@ -798,44 +1033,61 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className={!hasLanguageSelected ? "opacity-60" : ""}>
           <CardHeader>
             <CardTitle className="text-base">Step 2: Select Generation Mode</CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Button 
-              variant="outline" 
-              className="h-auto flex-col items-start p-4 gap-2 text-left"
-              onClick={() => {
-                if (selectedPreset) applyExamPreset(selectedPreset);
-                if (wizardLanguages.includes("ENGLISH")) setQMedium("ENGLISH");
-                else if (wizardLanguages.length > 0) setQMedium(wizardLanguages[0]);
-                setMode("manual");
-                setWizardStep("builder");
-              }}
-            >
-              <div className="font-semibold text-base">Manual</div>
-              <div className="text-xs text-muted-foreground whitespace-normal">
-                Select questions according to your choice from the question bank.
+          <CardContent className="space-y-4">
+            {!hasLanguageSelected && (
+              <div className="p-3 bg-muted/60 border border-border rounded-md text-xs text-muted-foreground">
+                Step 2 is locked. Please select at least one language in Step 1 to choose a generation mode.
               </div>
-            </Button>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Button 
+                variant="outline" 
+                disabled={!hasLanguageSelected}
+                className="h-auto flex-col items-start p-4 gap-2 text-left disabled:cursor-not-allowed"
+                onClick={() => {
+                  if (!hasLanguageSelected) {
+                    toast.error("Please select at least one language before proceeding.");
+                    return;
+                  }
+                  if (selectedPreset) applyExamPreset(selectedPreset, "manual");
+                  if (wizardLanguages.includes("ENGLISH")) setQMedium("ENGLISH");
+                  else if (wizardLanguages.length > 0) setQMedium(wizardLanguages[0]);
+                  setMode("manual");
+                  setWizardStep("builder");
+                }}
+              >
+                <div className="font-semibold text-base">Manual</div>
+                <div className="text-xs text-muted-foreground whitespace-normal">
+                  Select questions according to your choice from the question bank.
+                </div>
+              </Button>
 
-            <Button 
-              variant="outline" 
-              className="h-auto flex-col items-start p-4 gap-2 text-left"
-              onClick={() => {
-                if (selectedPreset) applyExamPreset(selectedPreset);
-                if (wizardLanguages.includes("ENGLISH")) setBpMedium("ENGLISH");
-                else if (wizardLanguages.length > 0) setBpMedium(wizardLanguages[0]);
-                setMode("blueprint");
-                setWizardStep("builder");
-              }}
-            >
-              <div className="font-semibold text-base">Random</div>
-              <div className="text-xs text-muted-foreground whitespace-normal">
-                Just select the number of questions & automatically create the paper.
-              </div>
-            </Button>
+              <Button 
+                variant="outline" 
+                disabled={!hasLanguageSelected}
+                className="h-auto flex-col items-start p-4 gap-2 text-left disabled:cursor-not-allowed"
+                onClick={() => {
+                  if (!hasLanguageSelected) {
+                    toast.error("Please select at least one language before proceeding.");
+                    return;
+                  }
+                  if (selectedPreset) applyExamPreset(selectedPreset, "blueprint");
+                  if (wizardLanguages.includes("ENGLISH")) setBpMedium("ENGLISH");
+                  else if (wizardLanguages.length > 0) setBpMedium(wizardLanguages[0]);
+                  setMode("blueprint");
+                  setWizardStep("builder");
+                }}
+              >
+                <div className="font-semibold text-base">Random</div>
+                <div className="text-xs text-muted-foreground whitespace-normal">
+                  Just select the number of questions & automatically create the paper.
+                </div>
+              </Button>
+            </div>
           </CardContent>
         </Card>
         
@@ -998,6 +1250,9 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
                 questionTotal={questionTotal}
                 questionPage={questionPage}
                 isSearching={isSearching}
+                onSavePaper={() => void handleSaveAndNext("save")}
+                onNextStep={() => void handleSaveAndNext("next")}
+                isSaving={isSavingAction}
               />
             ) : (
               <>
@@ -1114,7 +1369,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
               </CardHeader>
               <CardContent className="space-y-2">
                 {activeSectionQuestions.length === 0 && (
-                  <p className="py-4 text-center text-sm text-slate-500">
+                  <p className="py-4 text-center text-sm text-muted-foreground">
                     Nothing selected yet. Search below and tick the questions you want.
                   </p>
                 )}
@@ -1268,7 +1523,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
                 {/* Results */}
                 {questionResults.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-xs text-slate-400">{questionTotal} questions found</p>
+                    <p className="text-xs text-muted-foreground">{questionTotal} questions found</p>
                     <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
                       {questionResults.map((q) => {
                         const isSelected = sections
@@ -1291,7 +1546,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
                               className="mt-0.5"
                             />
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm text-white line-clamp-2">
+                              <p className="text-sm text-foreground line-clamp-2">
                                 <KaTeXRenderer text={q.questionText} />
                               </p>
                               <div className="mt-1 flex flex-wrap gap-1.5">
@@ -1342,7 +1597,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
                 )}
 
                 {questionResults.length === 0 && !isSearching && (
-                  <p className="py-8 text-center text-sm text-slate-500">
+                  <p className="py-8 text-center text-sm text-muted-foreground">
                     Use the filters above and click Search to find questions.
                   </p>
                 )}
@@ -1362,7 +1617,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
                     + Add Rule
                   </Button>
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted-foreground">
                   Define how questions should be picked automatically per chapter.
                 </p>
               </CardHeader>
@@ -1572,7 +1827,7 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Paper Preview</CardTitle>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted-foreground">
                   Exactly how this will print. Don&apos;t like a question? Hit Replace.
                 </p>
               </CardHeader>
@@ -1733,13 +1988,31 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
               </div>
             </div>
 
-            <Button
-              className="w-full"
-              onClick={() => startTransition(() => void handleSubmit())}
-              disabled={isPending || !title}
-            >
-              {isPending ? "Creating..." : "Create Paper"}
-            </Button>
+            <div className="space-y-2 pt-2">
+              <Button
+                className="w-full gap-2 bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/90 hover:to-indigo-600/90 shadow-md font-semibold text-white"
+                onClick={() => void handleSaveAndNext("next")}
+                disabled={isPending || isSavingAction || !title}
+              >
+                {isSavingAction ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Saving Paper...
+                  </>
+                ) : (
+                  <>
+                    Next Step <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full gap-2 border-border/80 hover:bg-muted/60"
+                onClick={() => void handleSaveAndNext("save")}
+                disabled={isPending || isSavingAction || !title}
+              >
+                <Save className="h-4 w-4" /> Save Paper
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -1753,6 +2026,154 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
         excludeIds={[...allSelectedIds]}
         onSelect={applyReplacement}
       />
+
+      {/* ============ NEXT STEPS MODAL (3 OPTIONS) ============ */}
+      <Dialog open={nextStepsOpen} onOpenChange={setNextStepsOpen}>
+        <DialogContent className="sm:max-w-2xl p-0 overflow-hidden border-border/80 shadow-2xl">
+          <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-indigo-500/10 p-6 border-b border-border/60">
+            <DialogHeader>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20 text-primary">
+                  <CheckCircle2 className="h-4 w-4" />
+                </span>
+                <Badge variant="outline" className="bg-background/80 text-primary font-medium text-xs">
+                  Paper Saved Successfully
+                </Badge>
+              </div>
+              <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight">
+                What would you like to do next?
+              </DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground mt-1">
+                <span className="font-semibold text-foreground">{title || "Your Exam Paper"}</span> has been saved.
+                Choose any of the 3 actions below:
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+
+          <div className="p-6 space-y-4">
+            {/* Option 1: PDF */}
+            <div className="group relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/70 hover:border-red-500/50 bg-card hover:bg-red-500/[0.02] transition-all">
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-500/10 text-red-500 group-hover:scale-105 transition-transform">
+                  <Download className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-red-500 px-1.5 py-0.5 rounded bg-red-500/10">OPTION 1</span>
+                    <h4 className="font-semibold text-foreground text-base">Generate Complete Paper PDF</h4>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Download complete print-ready PDF containing all sections, questions, mathematical formulas, header branding, and answer key.
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                className="w-full sm:w-auto shrink-0 border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 gap-2 font-medium"
+                onClick={() => void handleDownloadPdf()}
+                disabled={downloadingPdf}
+              >
+                {downloadingPdf ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Generating...
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4" /> Download PDF
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {/* Option 2: Online Mock Tests */}
+            <div className="group relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/70 hover:border-emerald-500/50 bg-card hover:bg-emerald-500/[0.02] transition-all">
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500 group-hover:scale-105 transition-transform">
+                  <GraduationCap className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-emerald-500 px-1.5 py-0.5 rounded bg-emerald-500/10">OPTION 2</span>
+                    <h4 className="font-semibold text-foreground text-base">Create Online Mock Tests for Students</h4>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Instantly publish paper and assign as a timed online CBT mock exam to classes with automated grading, negative marking, and student analytics.
+                  </p>
+                </div>
+              </div>
+              <Button
+                className="w-full sm:w-auto shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white gap-2 font-medium shadow-sm"
+                onClick={() => void handleCreateOnlineMockTest()}
+                disabled={creatingMockTest}
+              >
+                {creatingMockTest ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Publishing...
+                  </>
+                ) : (
+                  <>
+                    Create Mock Test <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
+            </div>
+
+            {/* Option 3: PPT Presentation */}
+            <div className="group relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/70 hover:border-amber-500/50 bg-card hover:bg-amber-500/[0.02] transition-all">
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500 group-hover:scale-105 transition-transform">
+                  <Presentation className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-amber-500 px-1.5 py-0.5 rounded bg-amber-500/10">OPTION 3</span>
+                    <h4 className="font-semibold text-foreground text-base">Create PPT of Selected Questions</h4>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Export high-quality 16:9 widescreen PowerPoint deck (.pptx) formatted for classroom projectors & smartboards with question cards, option choices, and answer reveal slides.
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                className="w-full sm:w-auto shrink-0 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 gap-2 font-medium"
+                onClick={() => void handleGeneratePpt()}
+                disabled={generatingPpt}
+              >
+                {generatingPpt ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Exporting...
+                  </>
+                ) : (
+                  <>
+                    <Presentation className="h-4 w-4" /> Download PPT
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter className="bg-muted/40 px-6 py-3 border-t border-border/60 flex items-center justify-between sm:justify-between">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setNextStepsOpen(false)}
+            >
+              Continue Editing
+            </Button>
+            {createdPaperId && (
+              <Button
+                variant="default"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => router.push(`/dashboard/papers/${createdPaperId}`)}
+              >
+                View Paper Details <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
     </div>
   );

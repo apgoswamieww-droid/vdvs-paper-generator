@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { createAssignment } from "../../actions";
+import { createAssignment, getAssignmentFormData } from "../../actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,28 +23,41 @@ type ClassLevel = { id: string; name: string };
 
 export default function NewAssignmentPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const preselectedPaperId = searchParams.get("paperId") || "";
+
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState("");
   const [papers, setPapers] = useState<Paper[]>([]);
   const [classes, setClasses] = useState<ClassLevel[]>([]);
   const [form, setForm] = useState({
     title: "",
-    paperId: "",
+    paperId: preselectedPaperId,
     classLevelId: "",
     type: "EXAM" as "EXAM" | "HOMEWORK",
-    startTime: "",
-    endTime: "",
+    startTime: new Date().toISOString().slice(0, 16),
+    endTime: new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 16),
   });
 
   useEffect(() => {
-    Promise.all([
-      fetch("/api/papers?status=PUBLISHED").then((r) => r.json()),
-      fetch("/api/classes").then((r) => r.json()),
-    ]).then(([p, c]) => {
-      setPapers(p.items || []);
-      setClasses(c.items || []);
-    }).catch(() => {});
-  }, []);
+    getAssignmentFormData()
+      .then((data) => {
+        setPapers(data.papers);
+        setClasses(data.classes);
+
+        if (preselectedPaperId) {
+          const matching = data.papers.find((p) => p.id === preselectedPaperId);
+          if (matching) {
+            setForm((prev) => ({
+              ...prev,
+              paperId: matching.id,
+              title: prev.title || `${matching.title} - Online Mock Test`,
+            }));
+          }
+        }
+      })
+      .catch(() => {});
+  }, [preselectedPaperId]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

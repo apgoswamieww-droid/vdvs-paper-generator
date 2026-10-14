@@ -409,12 +409,12 @@ export function AdvancedCustomEditor({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-lg border bg-zinc-950 transition-shadow",
-        "border-zinc-800 focus-within:ring-2 focus-within:ring-indigo-500/40"
+        "overflow-hidden rounded-lg border bg-card transition-shadow",
+        "border-border focus-within:ring-2 focus-within:ring-primary/40"
       )}
     >
       {/* toolbar */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-zinc-800 bg-zinc-950 px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-1 border-b border-border bg-muted/40 px-2 py-1.5">
         <ToolbarButton
           title="Insert math (Σ) — click or select a formula, live KaTeX preview"
           onClick={openPalette}
@@ -448,7 +448,7 @@ export function AdvancedCustomEditor({
 
         {chipSelected && (
           <>
-            <span className="mx-1 h-4 w-px bg-zinc-700" />
+            <span className="mx-1 h-4 w-px bg-border" />
             <ToolbarButton
               title="Edit selected math"
               onClick={() =>
@@ -472,7 +472,7 @@ export function AdvancedCustomEditor({
           </>
         )}
 
-        <span className="ml-auto hidden select-none text-[11px] text-zinc-600 md:inline">
+        <span className="ml-auto hidden select-none text-[11px] text-muted-foreground md:inline">
           math is stored as $...$ (KaTeX)
         </span>
       </div>
@@ -497,7 +497,7 @@ export function AdvancedCustomEditor({
           clearSelection();
         }}
         className={cn(
-          "math-editor cursor-text text-sm leading-7 text-zinc-100 outline-none",
+          "math-editor cursor-text text-sm leading-7 text-foreground outline-none",
           compact ? "min-h-16 px-2.5 py-1.5 leading-6" : "min-h-28 px-3 py-2"
         )}
       />
@@ -559,10 +559,10 @@ function ToolbarButton({
       className={cn(
         "inline-flex items-center rounded-md border px-1.5 py-1 text-xs font-medium transition-colors disabled:opacity-40",
         active
-          ? "border-indigo-400/50 bg-indigo-500/15 text-indigo-200"
+          ? "border-primary/50 bg-primary/15 text-primary"
           : danger
-            ? "border-zinc-800 text-zinc-400 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
-            : "border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:bg-zinc-800 hover:text-zinc-100"
+            ? "border-border text-destructive hover:border-destructive/40 hover:bg-destructive/10"
+            : "border-border text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground"
       )}
     >
       {children}

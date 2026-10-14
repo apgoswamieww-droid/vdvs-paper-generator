@@ -26,18 +26,18 @@ export const metadata: Metadata = {
 };
 
 const STATUS_BADGE: Record<string, string> = {
-  DRAFT: "bg-amber-500/15 text-amber-400 border-amber-500/20",
-  PUBLISHED: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
-  ARCHIVED: "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
-  SCHEDULED: "bg-blue-500/15 text-blue-400 border-blue-500/20",
-  ACTIVE: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
-  CLOSED: "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
+  DRAFT: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
+  PUBLISHED: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+  ARCHIVED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-500/30",
+  SCHEDULED: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
+  ACTIVE: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+  CLOSED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-500/30",
 };
 
 const DIFFICULTY_META: Record<string, { label: string; bar: string; text: string }> = {
-  EASY: { label: "Easy", bar: "bg-emerald-500", text: "text-emerald-400" },
-  MEDIUM: { label: "Medium", bar: "bg-amber-500", text: "text-amber-400" },
-  HARD: { label: "Hard", bar: "bg-rose-500", text: "text-rose-400" },
+  EASY: { label: "Easy", bar: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400" },
+  MEDIUM: { label: "Medium", bar: "bg-amber-500", text: "text-amber-700 dark:text-amber-400" },
+  HARD: { label: "Hard", bar: "bg-rose-500", text: "text-rose-700 dark:text-rose-400" },
 };
 
 const DIFFICULTY_ORDER = ["EASY", "MEDIUM", "HARD"] as const;
@@ -84,12 +84,13 @@ export default async function TeacherDashboardPage() {
             href: "/dashboard/papers",
             color: "text-secondary",
             bg: "bg-secondary/10",
-          },          {
+          },
+          {
             label: "Bank Questions",
             value: data.stats.bankQuestions,
             icon: HelpCircle,
             href: "/dashboard/questions",
-            color: "text-emerald-400",
+            color: "text-emerald-600 dark:text-emerald-400",
             bg: "bg-emerald-500/10",
           },
           {
@@ -97,7 +98,7 @@ export default async function TeacherDashboardPage() {
             value: data.stats.pendingReview,
             icon: ClipboardCheck,
             href: "/dashboard/teacher/questions/review",
-            color: "text-rose-400",
+            color: "text-rose-600 dark:text-rose-400",
             bg: "bg-rose-500/10",
           },
           {
@@ -105,7 +106,7 @@ export default async function TeacherDashboardPage() {
             value: data.stats.activeAssignments,
             icon: ClipboardList,
             href: "/dashboard/teacher/assignments",
-            color: "text-violet-400",
+            color: "text-violet-600 dark:text-violet-400",
             bg: "bg-violet-500/10",
           },
         ].map((s) => (

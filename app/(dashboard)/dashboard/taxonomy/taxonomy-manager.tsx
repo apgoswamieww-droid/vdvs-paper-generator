@@ -261,19 +261,19 @@ function Column({
   refreshing?: boolean;
 }) {
   return (
-    <div className="flex flex-col rounded-xl border border-slate-800 bg-slate-900">
-      <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
-        <h3 className="text-sm font-semibold text-white">{title}</h3>
+    <div className="flex flex-col rounded-xl border border-border bg-card">
+      <div className="flex items-center justify-between border-b border-border px-3 py-2">
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         <Button size="xs" variant="outline" onClick={onAdd} disabled={addDisabled}>
           + Add
         </Button>
       </div>
       <ul className="min-h-40 flex-1 space-y-1 overflow-y-auto p-2">
         {refreshing && items.length === 0 && (
-          <li className="px-2 py-6 text-center text-xs text-slate-500">Loading…</li>
+          <li className="px-2 py-6 text-center text-xs text-muted-foreground">Loading…</li>
         )}
         {!refreshing && items.length === 0 && (
-          <li className="px-2 py-6 text-center text-xs text-slate-500">{emptyHint}</li>
+          <li className="px-2 py-6 text-center text-xs text-muted-foreground">{emptyHint}</li>
         )}
         {items.map((n) => (
           <li key={n.id} className="group flex items-center gap-1">
@@ -283,13 +283,13 @@ function Column({
               className={cn(
                 "flex-1 truncate rounded-md px-2 py-1.5 text-left text-sm transition",
                 selectedId === n.id
-                  ? "bg-blue-600/20 text-blue-300"
-                  : "text-slate-300 hover:bg-slate-800"
+                  ? "bg-primary/10 text-primary font-semibold"
+                  : "text-foreground hover:bg-muted"
               )}
             >
               {n.name}
-              {n.code ? <span className="ml-2 text-xs text-slate-500">{n.code}</span> : null}
-              {n.medium ? <span className="ml-2 text-[10px] text-slate-600">{n.medium === "GUJARATI" ? "GJ" : "EN"}</span> : null}
+              {n.code ? <span className="ml-2 text-xs text-muted-foreground">{n.code}</span> : null}
+              {n.medium ? <span className="ml-2 text-[10px] text-muted-foreground">{n.medium === "GUJARATI" ? "GJ" : "EN"}</span> : null}
             </button>
             <div className="flex opacity-0 transition group-hover:opacity-100">
               <Button

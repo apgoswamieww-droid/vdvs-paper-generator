@@ -19,10 +19,10 @@ import {
 import { Clock, Play, CheckCircle, ClipboardList } from "lucide-react";
 
 const STATUS_BADGE: Record<string, string> = {
-  NOT_STARTED: "bg-blue-500/15 text-blue-400 border-blue-500/20",
-  IN_PROGRESS: "bg-amber-500/15 text-amber-400 border-amber-500/20",
-  SUBMITTED: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
-  AUTO_SUBMITTED: "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
+  NOT_STARTED: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
+  IN_PROGRESS: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
+  SUBMITTED: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+  AUTO_SUBMITTED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-500/30",
 };
 
 export default function ExamsPage() {

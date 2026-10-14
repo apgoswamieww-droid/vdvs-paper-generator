@@ -32,14 +32,14 @@ import { listPapers, deletePaper, type PaperListDTO } from "./actions";
 import type { PaginatedResponse } from "@/types";
 
 const STATUS_COLORS: Record<string, string> = {
-  DRAFT: "bg-amber-500/15 text-amber-400 border-amber-500/20",
-  PUBLISHED: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
-  ARCHIVED: "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
+  DRAFT: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
+  PUBLISHED: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+  ARCHIVED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-500/30",
 };
 
 const MODE_COLORS: Record<string, string> = {
-  MANUAL: "bg-primary/15 text-primary border-primary/20",
-  BLUEPRINT: "bg-violet-500/15 text-violet-400 border-violet-500/20",
+  MANUAL: "bg-primary/10 text-primary border-primary/20",
+  BLUEPRINT: "bg-violet-500/15 text-violet-700 dark:text-violet-400 border-violet-500/30",
 };
 
 export function PapersClient({

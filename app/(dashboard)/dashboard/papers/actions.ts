@@ -256,11 +256,18 @@ export async function createManualPaper(
 ): Promise<ActionState> {
   const session = await requireSession();
 
-  let rawJson: unknown;
+  let rawJson: any;
   try {
     rawJson = JSON.parse(String(formData.get("payload") ?? "{}"));
   } catch {
     return { success: false, error: "Invalid form payload." };
+  }
+
+  // Sanitize sections: filter out any empty preset sections (0 questions selected)
+  if (Array.isArray(rawJson?.sections)) {
+    rawJson.sections = rawJson.sections.filter(
+      (s: any) => Array.isArray(s?.questionIds) && s.questionIds.length > 0
+    );
   }
 
   const parsed = createManualPaperSchema.safeParse(rawJson);

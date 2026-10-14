@@ -68,8 +68,8 @@ export function GujaratiKeyboard({
               className={cn(
                 "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                 tab === t.id
-                  ? "bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-400/40"
-                  : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                  ? "bg-primary/15 text-primary ring-1 ring-primary/40 font-semibold"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
               {t.label}
@@ -81,7 +81,7 @@ export function GujaratiKeyboard({
           <div className="max-h-64 space-y-3 overflow-y-auto">
             {GUJARATI_KEYS.map((group) => (
               <div key={group.name} className="space-y-1.5">
-                <p className="text-[11px] font-medium tracking-wide text-zinc-500 uppercase">
+                <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                   {group.name}
                 </p>
                 <div className="grid grid-cols-8 gap-1">
@@ -90,7 +90,7 @@ export function GujaratiKeyboard({
                       key={ch}
                       type="button"
                       onClick={() => onInsert(ch)}
-                      className="rounded-md border border-zinc-800 bg-zinc-950 px-0 py-1.5 font-serif text-base text-zinc-100 transition-colors hover:border-indigo-400/50 hover:bg-indigo-500/10"
+                      className="rounded-md border border-border bg-card px-0 py-1.5 font-serif text-base text-foreground transition-colors hover:border-primary/50 hover:bg-muted"
                     >
                       {ch}
                     </button>
@@ -115,11 +115,11 @@ export function GujaratiKeyboard({
                   }
                 }}
                 placeholder="namaste, svalpad uttar, prakaran"
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-indigo-500/60 focus:ring-2 focus:ring-indigo-500/30"
+                className="w-full rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/30"
               />
             </div>
-            <div className="min-h-10 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-serif text-base text-indigo-100">
-              {live || <span className="text-sm text-zinc-600">Preview…</span>}
+            <div className="min-h-10 rounded-lg border border-border bg-card px-2.5 py-1.5 font-serif text-base text-foreground">
+              {live || <span className="text-sm text-muted-foreground">Preview…</span>}
             </div>
             <Button
               type="button"

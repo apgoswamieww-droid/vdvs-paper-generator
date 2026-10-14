@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================
    BRAND COLORS
@@ -58,21 +58,84 @@
 }
 
 :root {
-  /* Background */
+  /* ============================================================
+     LIGHT MODE THEME TOKENS
+     ============================================================ */
+  /* Background: crisp, clean off-white / light slate canvas */
+  --background: oklch(0.985 0.005 280);
+  --foreground: oklch(0.14 0.035 280);
+
+  /* Cards: pure white with elevated depth */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.14 0.035 280);
+
+  /* Popover */
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.14 0.035 280);
+
+  /* Primary: #02015c → deep rich navy */
+  --primary: oklch(0.18 0.15 280);
+  --primary-foreground: oklch(0.98 0.005 90);
+
+  /* Secondary: #edc602 → golden amber yellow */
+  --secondary: oklch(0.85 0.16 95);
+  --secondary-foreground: oklch(0.14 0.15 280);
+
+  /* Muted: soft light slate gray background, and high-contrast readable text */
+  --muted: oklch(0.95 0.008 280);
+  --muted-foreground: oklch(0.42 0.03 280);
+
+  /* Accent: soft subtle hover/active background and dark text */
+  --accent: oklch(0.94 0.012 280);
+  --accent-foreground: oklch(0.14 0.035 280);
+
+  /* Destructive */
+  --destructive: oklch(0.577 0.245 27.325);
+
+  /* Border / Input */
+  --border: oklch(0.88 0.01 280);
+  --input: oklch(0.88 0.01 280);
+  --ring: oklch(0.18 0.15 280);
+
+  /* Charts */
+  --chart-1: oklch(0.70 0.18 60);
+  --chart-2: oklch(0.60 0.18 150);
+  --chart-3: oklch(0.25 0.15 280);
+  --chart-4: oklch(0.75 0.16 95);
+  --chart-5: oklch(0.55 0.22 300);
+
+  --radius: 0.625rem;
+
+  /* Sidebar */
+  --sidebar: oklch(0.99 0.003 280);
+  --sidebar-foreground: oklch(0.20 0.03 280);
+  --sidebar-primary: oklch(0.18 0.15 280);
+  --sidebar-primary-foreground: oklch(0.98 0.005 90);
+  --sidebar-accent: oklch(0.94 0.012 280);
+  --sidebar-accent-foreground: oklch(0.14 0.035 280);
+  --sidebar-border: oklch(0.90 0.01 280);
+  --sidebar-ring: oklch(0.18 0.15 280);
+}
+
+.dark {
+  /* ============================================================
+     DARK MODE THEME TOKENS
+     ============================================================ */
+  /* Background: deep midnight navy / charcoal */
   --background: oklch(0.10 0.025 280);
-  --foreground: oklch(0.95 0.005 90);
+  --foreground: oklch(0.96 0.005 90);
 
   /* Cards */
   --card: oklch(0.14 0.025 280);
-  --card-foreground: oklch(0.95 0.005 90);
+  --card-foreground: oklch(0.96 0.005 90);
 
   /* Popover */
   --popover: oklch(0.14 0.025 280);
-  --popover-foreground: oklch(0.95 0.005 90);
+  --popover-foreground: oklch(0.96 0.005 90);
 
-  /* Primary: #02015c → deep navy */
-  --primary: oklch(0.18 0.15 280);
-  --primary-foreground: oklch(0.87 0.16 95);
+  /* Primary: deep navy */
+  --primary: oklch(0.22 0.15 280);
+  --primary-foreground: oklch(0.96 0.005 90);
 
   /* Secondary: #edc602 → golden yellow */
   --secondary: oklch(0.87 0.16 95);
@@ -80,7 +143,7 @@
 
   /* Muted */
   --muted: oklch(0.18 0.02 280);
-  --muted-foreground: oklch(0.62 0.02 280);
+  --muted-foreground: oklch(0.68 0.02 280);
 
   /* Accent */
   --accent: oklch(0.87 0.16 95);
@@ -101,15 +164,13 @@
   --chart-4: oklch(0.70 0.18 60);
   --chart-5: oklch(0.55 0.22 300);
 
-  --radius: 0.625rem;
-
   /* Sidebar */
   --sidebar: oklch(0.12 0.03 280);
-  --sidebar-foreground: oklch(0.88 0.01 90);
+  --sidebar-foreground: oklch(0.90 0.01 90);
   --sidebar-primary: oklch(0.87 0.16 95);
   --sidebar-primary-foreground: oklch(0.13 0.15 280);
   --sidebar-accent: oklch(0.18 0.025 280);
-  --sidebar-accent-foreground: oklch(0.95 0.005 90);
+  --sidebar-accent-foreground: oklch(0.96 0.005 90);
   --sidebar-border: oklch(0.20 0.025 280);
   --sidebar-ring: oklch(0.87 0.16 95);
 }
@@ -142,7 +203,7 @@
   }
 
   ::selection {
-    background: oklch(0.87 0.16 95 / 0.3);
+    background: oklch(0.87 0.16 95 / 0.35);
     @apply text-foreground;
   }
 
@@ -154,9 +215,15 @@
   }
   ::-webkit-scrollbar-thumb {
     @apply rounded-full;
-    background: oklch(0.30 0.025 280);
+    background: oklch(0.70 0.01 280 / 0.5);
   }
   ::-webkit-scrollbar-thumb:hover {
+    background: oklch(0.55 0.01 280 / 0.7);
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: oklch(0.30 0.025 280);
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
     background: oklch(0.38 0.025 280);
   }
 }
@@ -204,7 +271,7 @@
 
 .math-editor:empty::before {
   content: attr(data-placeholder);
-  color: oklch(0.45 0.02 280);
+  color: var(--muted-foreground);
   pointer-events: none;
   user-select: none;
 }
@@ -215,9 +282,9 @@
   margin-inline: 2px;
   padding: 1px 6px;
   border-radius: 6px;
-  border: 1px solid oklch(0.55 0.2 270 / 0.35);
-  background: oklch(0.28 0.09 270 / 0.35);
-  color: oklch(0.92 0.04 270);
+  border: 1px solid oklch(0.70 0.12 270 / 0.4);
+  background: oklch(0.92 0.05 270 / 0.6);
+  color: oklch(0.25 0.15 270);
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
@@ -226,6 +293,18 @@
 .math-chip.math-chip-selected,
 .math-chip:focus {
   outline: none;
+  box-shadow: 0 0 0 2px oklch(0.40 0.20 270 / 0.4);
+  background: oklch(0.88 0.08 270 / 0.8);
+}
+
+.dark .math-chip {
+  border: 1px solid oklch(0.55 0.2 270 / 0.35);
+  background: oklch(0.28 0.09 270 / 0.35);
+  color: oklch(0.92 0.04 270);
+}
+
+.dark .math-chip.math-chip-selected,
+.dark .math-chip:focus {
   box-shadow: 0 0 0 2px oklch(0.62 0.22 270 / 0.55);
   background: oklch(0.32 0.12 270 / 0.5);
 }

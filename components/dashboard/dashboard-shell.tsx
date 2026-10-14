@@ -24,9 +24,18 @@ const COLLAPSED = "lg:pl-16"; // 4rem
 
 export function DashboardShell({
   avatarUrl,
+  brand,
   children,
 }: {
   avatarUrl: string | null;
+  brand?: {
+    brandName?: string;
+    logoUrl?: string;
+    darkLogoUrl?: string;
+    primaryColor?: string;
+    secondaryColor?: string;
+    hidePlatformBranding?: boolean;
+  } | null;
   children: ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -34,6 +43,7 @@ export function DashboardShell({
   return (
     <div className="min-h-screen bg-background">
       <DashboardSidebar
+        brand={brand}
         collapsed={collapsed}
         onToggleCollapsed={() => setCollapsed((o) => !o)}
       />

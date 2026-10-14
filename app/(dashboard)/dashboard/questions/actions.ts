@@ -1912,6 +1912,10 @@ export async function unlinkTranslation(questionId: string): Promise<ActionState
 export async function getAvailableQuestionCount(languages: string[]): Promise<number> {
   const session = await requireSession();
   
+  if (!languages || languages.length === 0) {
+    return 0;
+  }
+  
   let where: Prisma.QuestionWhereInput = {
     schoolId: session.schoolId,
     status: "APPROVED",

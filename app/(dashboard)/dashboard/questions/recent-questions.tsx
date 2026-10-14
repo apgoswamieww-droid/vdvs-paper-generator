@@ -47,32 +47,32 @@ export function RecentQuestions({
   }, [refreshKey, limit]);
 
   return (
-    <section className="space-y-3 rounded-lg border border-slate-800 bg-slate-950 p-4">
+    <section className="space-y-3 rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between">
         <h3 className="font-[Rasa] text-base font-bold tracking-tight">
           Recently added questions
         </h3>
         <Link
           href="/dashboard/questions"
-          className="text-xs text-secondary hover:underline"
+          className="text-xs text-amber-700 dark:text-secondary hover:underline"
         >
           View all →
         </Link>
       </div>
 
       {loading && rows.length === 0 ? (
-        <p className="text-sm text-slate-600">Loading…</p>
+        <p className="text-sm text-muted-foreground">Loading…</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-slate-600">No questions yet.</p>
+        <p className="text-sm text-muted-foreground">No questions yet.</p>
       ) : (
-        <ul className="divide-y divide-slate-800">
+        <ul className="divide-y divide-border">
           {rows.map((q) => (
             <li key={q.id} className="flex items-start justify-between gap-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-sm text-slate-200">
+                <p className="line-clamp-2 text-sm text-foreground">
                   <KaTeXRenderer text={q.questionText} />
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-600">
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
                   <span className="font-mono tabular-nums">#{q.code}</span>
                   {" · "}
                   {q.chapterName ?? "—"} · {formatDateISO(q.createdAt)}
@@ -86,11 +86,11 @@ export function RecentQuestions({
                   <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                     {q.medium === "ENGLISH" ? "En" : "Gu"}
                   </span>
-                  <span className="text-[10px] text-slate-600">{q.marks} mark</span>
+                  <span className="text-[10px] text-muted-foreground">{q.marks} mark</span>
                 </div>
                 <Link
                   href={`/dashboard/questions/${q.id}`}
-                  className="mt-1 inline-block text-[11px] text-secondary hover:underline"
+                  className="mt-1 inline-block text-[11px] text-amber-700 dark:text-secondary hover:underline"
                 >
                   Edit →
                 </Link>

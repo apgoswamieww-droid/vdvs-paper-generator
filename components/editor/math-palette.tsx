@@ -78,7 +78,7 @@ export function MathPalette({
         </DialogHeader>
 
         {/* Live preview */}
-        <div className="min-h-14 overflow-x-auto rounded-lg border border-indigo-500/30 bg-zinc-950 px-3 py-2.5 text-zinc-100">
+        <div className="min-h-14 overflow-x-auto rounded-lg border border-primary/25 bg-muted/30 px-3 py-2.5 text-foreground">
           <div
             className="katex-anchor"
             dangerouslySetInnerHTML={{ __html: previewHtml }}
@@ -95,8 +95,8 @@ export function MathPalette({
               className={cn(
                 "rounded-md px-2 py-1 text-xs font-medium transition-colors",
                 active === c.id
-                  ? "bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-400/40"
-                  : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                  ? "bg-primary/15 text-primary ring-1 ring-primary/40 font-semibold"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
               {c.name}
@@ -114,15 +114,15 @@ export function MathPalette({
               className={cn(
                 "group flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors",
                 tex === p.tex
-                  ? "border-indigo-400/50 bg-indigo-500/10"
-                  : "border-zinc-800 bg-zinc-950 hover:border-zinc-700 hover:bg-zinc-900"
+                  ? "border-primary/50 bg-primary/10"
+                  : "border-border bg-card hover:border-primary/30 hover:bg-muted/50"
               )}
             >
-              <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-xs text-zinc-300 group-hover:text-zinc-100">
+              <span className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-xs text-foreground">
                 {p.label}
               </span>
               <span
-                className="shrink-0 overflow-hidden text-xs text-indigo-300"
+                className="shrink-0 overflow-hidden text-xs text-primary"
                 dangerouslySetInnerHTML={{ __html: renderKaTeX(p.tex) }}
               />
             </button>
@@ -132,13 +132,13 @@ export function MathPalette({
         {/* Raw LaTeX input */}
         <div className="space-y-1">
           <label className="text-xs text-muted-foreground">
-            LaTeX <span className="text-zinc-600">(you can edit it directly)</span>
+            LaTeX <span className="text-muted-foreground/75">(you can edit it directly)</span>
           </label>
           <input
             value={tex}
             onChange={(e) => setTex(e.target.value)}
             spellCheck={false}
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-sm text-zinc-200 outline-none focus:border-indigo-500/60 focus:ring-2 focus:ring-indigo-500/30"
+            className="w-full rounded-lg border border-input bg-background px-2.5 py-1.5 font-mono text-sm text-foreground outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/30"
           />
         </div>
 

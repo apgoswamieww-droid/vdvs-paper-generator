@@ -26,6 +26,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const NAV_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -56,6 +57,7 @@ const SCHOOL_ADMIN_ITEMS = [
   { label: "Users & Staff", href: "/dashboard/admin/users", icon: Users },
   { label: "Classes & Sections", href: "/dashboard/admin/classes", icon: GraduationCap },
   { label: "AI Generator", href: "/dashboard/admin/ai-generator", icon: Sparkles },
+  { label: "Review Questions", href: "/dashboard/teacher/questions/review", icon: ClipboardCheck },
   { label: "Papers", href: "/dashboard/papers", icon: FileText },
   { label: "Question Bank", href: "/dashboard/questions", icon: HelpCircle },
   { label: "Curriculum", href: "/dashboard/taxonomy", icon: FolderTree },
@@ -87,12 +89,23 @@ const SCHOOL_ADMIN_BOTTOM_ITEMS = [
   { label: "School Settings", href: "/dashboard/admin/settings", icon: Settings },
 ] as const;
 
+export type SchoolBrand = {
+  brandName?: string;
+  logoUrl?: string;
+  darkLogoUrl?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  hidePlatformBranding?: boolean;
+} | null;
+
 function SidebarContent({
   collapsed,
   onNavClick,
+  brand,
 }: {
   collapsed?: boolean;
   onNavClick?: () => void;
+  brand?: SchoolBrand;
 }) {
   const pathname = usePathname();
   const { data: session } = useSession();
@@ -125,12 +138,20 @@ function SidebarContent({
           collapsed && "justify-center px-0"
         )}
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary ring-1 ring-secondary/20">
-          <GraduationCap className="h-4.5 w-4.5 text-secondary" />
-        </div>
+        {brand?.logoUrl ? (
+          <img
+            src={brand.logoUrl}
+            alt={brand.brandName || "Logo"}
+            className="h-8 w-8 shrink-0 rounded-lg object-contain bg-background border border-border p-0.5"
+          />
+        ) : (
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary ring-1 ring-secondary/20">
+            <GraduationCap className="h-4.5 w-4.5 text-secondary" />
+          </div>
+        )}
         {!collapsed && (
-          <span className="font-[Rasa] text-sm font-bold tracking-tight text-sidebar-foreground">
-            PaperGen
+          <span className="font-[Rasa] text-sm font-bold tracking-tight text-sidebar-foreground truncate">
+            {brand?.brandName || "PaperGen"}
           </span>
         )}
       </div>
@@ -158,7 +179,7 @@ function SidebarContent({
                   "h-4.5 w-4.5 shrink-0 transition-colors",
                   active
                     ? "text-sidebar-primary"
-                    : "text-sidebar-foreground/40 group-hover:text-sidebar-foreground/80"
+                    : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground"
                 )}
               />
               {!collapsed && <span>{item.label}</span>}
@@ -191,14 +212,23 @@ function SidebarContent({
                   "h-4.5 w-4.5 shrink-0 transition-colors",
                   active
                     ? "text-sidebar-primary"
-                    : "text-sidebar-foreground/40 group-hover:text-sidebar-foreground/80"
+                    : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground"
                 )}
               />
               {!collapsed && <span>{item.label}</span>}
             </Link>
           );
         })}
-      </div>
+
+          <div className={cn("pt-2", collapsed && "flex justify-center")}>
+            <ThemeToggle
+              showLabel={!collapsed}
+              className={cn(
+                collapsed ? "w-9 px-0 justify-center" : "w-full justify-between"
+              )}
+            />
+          </div>
+        </div>
       )}
     </div>
   );
@@ -207,6 +237,7 @@ function SidebarContent({
 export function DashboardSidebar({
   collapsed,
   onToggleCollapsed,
+  brand,
 }: {
   /**
    * Collapse state, owned by the layout shell. It has to live above the
@@ -216,6 +247,7 @@ export function DashboardSidebar({
    */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  brand?: SchoolBrand;
 } = {}) {
   // Fall back to local state so the sidebar still works standalone.
   const [ownCollapsed, setOwnCollapsed] = useState(false);
@@ -240,7 +272,7 @@ export function DashboardSidebar({
           isCollapsed ? "lg:w-16" : "lg:w-60"
         )}
       >
-        <SidebarContent collapsed={isCollapsed} />
+        <SidebarContent collapsed={isCollapsed} brand={brand} />
         <button
           type="button"
           onClick={toggleCollapsed}
@@ -262,7 +294,7 @@ export function DashboardSidebar({
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent side="left" className="w-60 p-0 bg-sidebar border-sidebar-border">
             <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <SidebarContent onNavClick={() => setMobileOpen(false)} />
+            <SidebarContent onNavClick={() => setMobileOpen(false)} brand={brand} />
           </SheetContent>
         </Sheet>
       </div>

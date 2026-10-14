@@ -19,8 +19,8 @@ export default async function TaxonomyPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-white">Curriculum Taxonomy</h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <h1 className="text-2xl font-bold text-foreground">Curriculum Taxonomy</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Structure your curriculum: Classes → Subjects → Chapters → Topics. Used across the
           question bank and paper generator.
         </p>

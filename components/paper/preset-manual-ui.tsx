@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { KaTeXRenderer } from "@/components/shared/katex-text";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Save, ArrowRight } from "lucide-react";
 import { type ExamPreset } from "@/lib/exam-presets";
 import { type TaxonomyNode, type QuestionListDTO } from "@/app/(dashboard)/dashboard/questions/actions";
 import { MEDIUMS } from "@/lib/validations";
@@ -37,6 +38,11 @@ interface PresetManualUIProps {
   questionTotal: number;
   questionPage: number;
   isSearching: boolean;
+
+  // Save / Next Step callbacks
+  onSavePaper?: () => void;
+  onNextStep?: () => void;
+  isSaving?: boolean;
 }
 
 export function PresetManualUI({
@@ -54,7 +60,10 @@ export function PresetManualUI({
   questionResults,
   questionTotal,
   questionPage,
-  isSearching
+  isSearching,
+  onSavePaper,
+  onNextStep,
+  isSaving = false,
 }: PresetManualUIProps) {
   const [showOptions, setShowOptions] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
@@ -278,7 +287,7 @@ export function PresetManualUI({
                                                   className="mt-0.5"
                                                 />
                                                 <div className="flex-1 min-w-0">
-                                                  <p className="text-sm text-white line-clamp-2">
+                                                  <p className="text-sm text-foreground line-clamp-2">
                                                     <KaTeXRenderer text={q.questionText} />
                                                   </p>
                                                   <div className="mt-1 flex flex-wrap gap-1.5">
@@ -365,6 +374,56 @@ export function PresetManualUI({
           )}
         </CardContent>
       </Card>
+
+      {/* Sticky Progress & Action Bar for Save Paper and Next Step */}
+      <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/20 bg-background/95 p-4 shadow-xl backdrop-blur supports-[backdrop-filter]:bg-background/85">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Progress:</span>
+            {subjects.map((subj) => {
+              const reqCount = preset.sections.filter(s => s.title.startsWith(subj)).reduce((n, s) => n + s.count, 0) || 25;
+              const selCount = sections.filter(s => s.title.startsWith(subj)).reduce((n, s) => n + s.questionIds.length, 0);
+              const isComplete = selCount >= reqCount;
+              return (
+                <Badge
+                  key={subj}
+                  variant={isComplete ? "default" : "outline"}
+                  className={isComplete ? "bg-emerald-600 hover:bg-emerald-700 text-white font-medium" : "border-amber-500/40 text-amber-500 font-medium"}
+                >
+                  {subj}: {selCount}/{reqCount}
+                </Badge>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Total Selected: <strong className="text-foreground">{sections.reduce((n, s) => n + s.questionIds.length, 0)}</strong> / {preset.sections.reduce((n, s) => n + s.count, 0)} Questions
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {onSavePaper && (
+            <Button
+              variant="outline"
+              onClick={onSavePaper}
+              disabled={isSaving || sections.reduce((n, s) => n + s.questionIds.length, 0) === 0}
+              className="gap-1.5"
+            >
+              <Save className="h-4 w-4" />
+              Save Paper
+            </Button>
+          )}
+          {onNextStep && (
+            <Button
+              onClick={onNextStep}
+              disabled={isSaving || sections.reduce((n, s) => n + s.questionIds.length, 0) === 0}
+              className="gap-2 bg-primary font-semibold shadow-md hover:bg-primary/90"
+            >
+              {isSaving ? "Saving..." : "Next Step"}
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

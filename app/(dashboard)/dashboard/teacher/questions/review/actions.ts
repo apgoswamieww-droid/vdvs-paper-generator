@@ -52,17 +52,18 @@ export async function reviewQuestion(raw: unknown): Promise<ReviewActionResult> 
   const { id, action, edits } = parsed.data;
 
   const session = await requireSession();
-  if (session.role !== "TEACHER") {
-    return { success: false, error: "Only teachers can review questions." };
+  const isTeacher = session.role === "TEACHER";
+  const isAdmin = session.role === "SCHOOL_ADMIN" || session.role === "SUPER_ADMIN";
+  if (!isTeacher && !isAdmin) {
+    return { success: false, error: "Only teachers or school admins can review questions." };
   }
 
   const question = await prisma.question.findFirst({
     where: {
       id,
       schoolId: session.schoolId,
-      createdByAi: true,
       status: "PENDING",
-      assignedTeacherId: session.id,
+      ...(isAdmin ? {} : { OR: [{ assignedTeacherId: session.id }, { assignedTeacherId: null }] }),
     },
     select: { id: true, questionType: true, options: true, questionText: true },
   });
@@ -161,17 +162,18 @@ export async function bulkReviewQuestions(raw: unknown): Promise<ReviewActionRes
   const { ids, action } = parsed.data;
 
   const session = await requireSession();
-  if (session.role !== "TEACHER") {
-    return { success: false, error: "Only teachers can review questions." };
+  const isTeacher = session.role === "TEACHER";
+  const isAdmin = session.role === "SCHOOL_ADMIN" || session.role === "SUPER_ADMIN";
+  if (!isTeacher && !isAdmin) {
+    return { success: false, error: "Only teachers or school admins can review questions." };
   }
 
   const questions = await prisma.question.findMany({
     where: {
       id: { in: ids },
       schoolId: session.schoolId,
-      createdByAi: true,
       status: "PENDING",
-      assignedTeacherId: session.id,
+      ...(isAdmin ? {} : { OR: [{ assignedTeacherId: session.id }, { assignedTeacherId: null }] }),
     },
     select: { id: true },
   });

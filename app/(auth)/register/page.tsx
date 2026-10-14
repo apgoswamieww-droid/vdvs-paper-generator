@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { GraduationCap } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 export const metadata: Metadata = {
   title: "Register",
@@ -14,7 +15,11 @@ export const metadata: Metadata = {
 
 export default function RegisterPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-12">
+    <main className="relative flex min-h-screen items-center justify-center px-4 py-12">
+      <div className="absolute right-4 top-4 sm:right-8 sm:top-8">
+        <ThemeToggle />
+      </div>
+
       <div className="w-full max-w-md space-y-8">
         {/* Logo + heading */}
         <div className="flex flex-col items-center gap-3">
@@ -47,7 +52,7 @@ export default function RegisterPage() {
                 <Input
                   id="school-name"
                   type="text"
-                  placeholder="St. Xavier&apos;s High School"
+                  placeholder="St. Xavier's High School"
                   required
                   className="h-10"
                 />
@@ -115,7 +120,7 @@ export default function RegisterPage() {
 
         <p className="font-[Nunito] text-center text-sm text-muted-foreground">
           Already registered?{" "}
-          <Link href="/login" className="font-semibold text-secondary hover:underline">
+          <Link href="/login" className="font-semibold text-primary hover:underline">
             Sign in
           </Link>
         </p>

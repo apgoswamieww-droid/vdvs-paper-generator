@@ -132,7 +132,7 @@ export function LoginForm() {
                 </Label>
                 <a
                   href="#"
-                  className="font-[Nunito] text-xs font-medium text-secondary hover:underline"
+                  className="font-[Nunito] text-xs font-semibold text-primary hover:underline"
                 >
                   Forgot password?
                 </a>

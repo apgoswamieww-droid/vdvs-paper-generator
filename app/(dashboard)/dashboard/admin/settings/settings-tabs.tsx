@@ -319,7 +319,7 @@ export function SettingsTabs({
                 <div className="space-y-2 rounded-lg border border-border/60 bg-muted/30 p-4">
                   <Label>School Logo</Label>
                   <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-border bg-slate-950">
+                    <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-border bg-card">
                       {general.logoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={general.logoUrl} alt="School logo" className="h-full w-full object-contain" />

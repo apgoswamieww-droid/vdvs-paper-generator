@@ -19,14 +19,14 @@ import {
 import { Plus, ClipboardList, Clock, CheckCircle, AlertCircle } from "lucide-react";
 
 const STATUS_BADGE: Record<string, string> = {
-  SCHEDULED: "bg-blue-500/15 text-blue-400 border-blue-500/20",
-  ACTIVE: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
-  CLOSED: "bg-zinc-500/15 text-zinc-400 border-zinc-500/20",
+  SCHEDULED: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
+  ACTIVE: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
+  CLOSED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-500/30",
 };
 
 const TYPE_BADGE: Record<string, string> = {
-  EXAM: "bg-secondary/15 text-secondary border-secondary/20",
-  HOMEWORK: "bg-violet-500/15 text-violet-400 border-violet-500/20",
+  EXAM: "bg-secondary/15 text-secondary-foreground dark:text-secondary border-secondary/30",
+  HOMEWORK: "bg-violet-500/15 text-violet-700 dark:text-violet-400 border-violet-500/30",
 };
 
 export default function AssignmentsPage() {

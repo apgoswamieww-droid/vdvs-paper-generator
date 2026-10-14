@@ -177,6 +177,8 @@ model School {
   allowSelfRegistration Boolean  @default(false) // allow open student/teacher sign-up
   teacherCanEdit       Boolean     @default(true) // teachers may create/edit papers
   mediums              Medium[]    @default([ENGLISH, GUJARATI]) // enabled mediums for papers
+  planConfig           Json?       // School-specific plan overrides: custom limits, feature flags, expiration date
+  whiteLabelConfig     Json?       // White-labeling: custom brand name, colors, custom domain, login styling
 
   // Relations
   users         User[]

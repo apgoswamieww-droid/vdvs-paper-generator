@@ -17,7 +17,20 @@ import {
   Eye,
   Pencil,
   Mail,
+  CreditCard,
+  Palette,
+  BarChart3,
+  Layers,
+  BookOpen,
+  Sparkles,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  Database,
 } from "lucide-react";
+import { PlansTab } from "./plans-tab";
+import { WhiteLabelTab } from "./whitelabel-tab";
+import { ReportsTab } from "./reports-tab";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,8 +62,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { onboardSchool, setSchoolStatus, getSchoolDetail, updateSchool } from "./actions";
-import type { SchoolRow, SchoolDetail } from "./actions";
+import {
+  onboardSchool,
+  setSchoolStatus,
+  getSchoolDetail,
+  updateSchool,
+  seedSchoolCurriculum,
+} from "./actions";
+import type { SchoolRow, SchoolDetail, SeedCurriculumResult } from "./actions";
 import type { getPlatformStats } from "./actions";
 
 type Stats = Awaited<ReturnType<typeof getPlatformStats>>;
@@ -198,6 +217,45 @@ export function SuperAdminClient({
   const [detailLoading, setDetailLoading] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editForm, setEditForm] = useState<EditForm | null>(null);
+  type TabType = "schools" | "plans" | "whitelabel" | "reports";
+  const [activeTab, setActiveTab] = useState<TabType>("schools");
+
+  // Seed curriculum state
+  const [seedModalOpen, setSeedModalOpen] = useState(false);
+  const [seedingSchool, setSeedingSchool] = useState<SchoolRow | null>(null);
+  const [isSeeding, setIsSeeding] = useState(false);
+  const [seedResult, setSeedResult] = useState<SeedCurriculumResult | null>(null);
+
+  function handleOpenSeedModal(school: SchoolRow) {
+    setSeedingSchool(school);
+    setSeedResult(null);
+    setSeedModalOpen(true);
+  }
+
+  async function handleConfirmSeed() {
+    if (!seedingSchool) return;
+    setIsSeeding(true);
+    try {
+      const res = await seedSchoolCurriculum({ schoolId: seedingSchool.id });
+      if (!res.success) {
+        toast.error(res.error || "Failed to seed curriculum.");
+      } else {
+        if (res.alreadySeeded) {
+          toast.info(res.message || "Curriculum already seeded for this school.");
+        } else {
+          toast.success(res.message || "Curriculum successfully seeded!");
+        }
+        setSeedResult(res);
+        startTransition(() => {
+          router.refresh();
+        });
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "An unexpected error occurred while seeding curriculum.");
+    } finally {
+      setIsSeeding(false);
+    }
+  }
 
   const cards: Array<{
     label: string;
@@ -439,8 +497,73 @@ export function SuperAdminClient({
         ))}
       </div>
 
+      {/* Platform Navigation Tabs */}
+      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-muted/50 border border-border/60 max-w-fit overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setActiveTab("schools")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all select-none ${
+            activeTab === "schools"
+              ? "bg-background text-foreground shadow-xs border border-border/50"
+              : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+          }`}
+        >
+          <Building2 className="w-4 h-4 text-primary" />
+          <span>Tenants & Onboarding</span>
+          <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-muted font-mono">
+            {schools.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("plans")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all select-none ${
+            activeTab === "plans"
+              ? "bg-background text-foreground shadow-xs border border-border/50"
+              : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+          }`}
+        >
+          <CreditCard className="w-4 h-4 text-blue-500" />
+          <span>SaaS Plans & Modules</span>
+          <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold">
+            4 Tiers
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("whitelabel")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all select-none ${
+            activeTab === "whitelabel"
+              ? "bg-background text-foreground shadow-xs border border-border/50"
+              : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+          }`}
+        >
+          <Palette className="w-4 h-4 text-purple-500" />
+          <span>Institutional White-Labeling</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("reports")}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all select-none ${
+            activeTab === "reports"
+              ? "bg-background text-foreground shadow-xs border border-border/50"
+              : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+          }`}
+        >
+          <BarChart3 className="w-4 h-4 text-emerald-500" />
+          <span>Reports & Analytics</span>
+          <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+            Excel & PDF
+          </span>
+        </button>
+      </div>
+
       {/* Schools table */}
-      <Card className="border-border/50">
+      {activeTab === "schools" && (
+        <Card className="border-border/50">
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle className="font-[Rasa] text-lg font-semibold">All Schools</CardTitle>
           <p className="font-[Nunito] text-xs text-muted-foreground">{schools.length} tenants</p>
@@ -457,7 +580,7 @@ export function SuperAdminClient({
                   <TableHead className="text-center">Students</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Created</TableHead>
-                  <TableHead className="w-44 text-right">Actions</TableHead>
+                  <TableHead className="min-w-[340px] text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className={isPending ? "opacity-50" : ""}>
@@ -492,6 +615,17 @@ export function SuperAdminClient({
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 gap-1.5 font-[Nunito] text-xs border-emerald-500/30 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400 dark:hover:text-emerald-300 dark:hover:bg-emerald-500/10"
+                          disabled={isPending || isSeeding}
+                          title={`Seed NCERT Science Curriculum into ${s.name}`}
+                          onClick={() => handleOpenSeedModal(s)}
+                        >
+                          <BookOpen className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>Seed Curriculum</span>
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -540,6 +674,13 @@ export function SuperAdminClient({
           </div>
         </CardContent>
       </Card>
+      )}
+
+      {activeTab === "plans" && <PlansTab schools={schools} />}
+
+      {activeTab === "whitelabel" && <WhiteLabelTab schools={schools} />}
+
+      {activeTab === "reports" && <ReportsTab />}
 
       {/* Onboard dialog */}
       <Dialog open={open} onOpenChange={setOpen}>
@@ -571,13 +712,13 @@ export function SuperAdminClient({
                   School ready — share these credentials:
                 </p>
                 <div className="mt-3 space-y-2 font-mono text-xs">
-                  <div className="flex items-center justify-between rounded-md bg-slate-950 px-3 py-2">
-                    <span className="text-slate-400">Email</span>
-                    <span className="text-slate-100">{credentials.email}</span>
+                  <div className="flex items-center justify-between rounded-md bg-muted px-3 py-2">
+                    <span className="text-muted-foreground">Email</span>
+                    <span className="text-foreground">{credentials.email}</span>
                   </div>
-                  <div className="flex items-center justify-between rounded-md bg-slate-950 px-3 py-2">
-                    <span className="text-slate-400">Password</span>
-                    <span className="text-emerald-300">{credentials.password}</span>
+                  <div className="flex items-center justify-between rounded-md bg-muted px-3 py-2">
+                    <span className="text-muted-foreground">Password</span>
+                    <span className="text-emerald-600 dark:text-emerald-300 font-semibold">{credentials.password}</span>
                   </div>
                 </div>
                 <Button
@@ -634,7 +775,7 @@ export function SuperAdminClient({
                     value={planTier || null}
                     onValueChange={(v) => setPlanTier(typeof v === "string" ? v : "FREE")}
                   >
-                    <SelectTrigger className="w-full bg-slate-950">
+                    <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select plan" />
                     </SelectTrigger>
                     <SelectContent>
@@ -859,6 +1000,21 @@ export function SuperAdminClient({
                 </Button>
                 <Button
                   type="button"
+                  variant="outline"
+                  className="gap-1.5 border-emerald-500/30 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+                  onClick={() => {
+                    const schoolRow = schools.find((s) => s.id === detail.id);
+                    if (schoolRow) {
+                      setViewOpen(false);
+                      handleOpenSeedModal(schoolRow);
+                    }
+                  }}
+                >
+                  <BookOpen className="h-4 w-4" />
+                  Seed Curriculum
+                </Button>
+                <Button
+                  type="button"
                   onClick={() => {
                     setViewOpen(false);
                     void openEditSchool(detail.id);
@@ -995,7 +1151,7 @@ export function SuperAdminClient({
                     value={editForm.board}
                     onValueChange={(v) => setEditField("board", typeof v === "string" ? v : editForm.board)}
                   >
-                    <SelectTrigger className="w-full bg-slate-950">
+                    <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select board" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1022,7 +1178,7 @@ export function SuperAdminClient({
                       setEditField("planTier", typeof v === "string" ? v : editForm.planTier)
                     }
                   >
-                    <SelectTrigger className="w-full bg-slate-950">
+                    <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select plan" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1136,6 +1292,234 @@ export function SuperAdminClient({
             <div className="space-y-3 py-4">
               <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
               <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Seed Curriculum Dialog */}
+      <Dialog
+        open={seedModalOpen}
+        onOpenChange={(isOpen) => {
+          if (!isSeeding) {
+            setSeedModalOpen(isOpen);
+            if (!isOpen) {
+              setSeedResult(null);
+              setSeedingSchool(null);
+            }
+          }
+        }}
+      >
+        <DialogContent className="w-[96vw] sm:max-w-xl md:max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <BookOpen className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="font-[Rasa] text-xl font-bold">
+                  Seed NCERT Science Curriculum
+                </DialogTitle>
+                <DialogDescription className="font-[Nunito] text-xs">
+                  {seedingSchool ? `Target Tenant: ${seedingSchool.name}` : "Seed curriculum data"}
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          {seedResult ? (
+            <div className="space-y-5 py-2">
+              <div
+                className={`rounded-xl border p-4 ${
+                  seedResult.alreadySeeded
+                    ? "border-blue-500/30 bg-blue-500/5 text-blue-900 dark:text-blue-200"
+                    : "border-emerald-500/30 bg-emerald-500/5 text-emerald-950 dark:text-emerald-200"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  {seedResult.alreadySeeded ? (
+                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-blue-500" />
+                  ) : (
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
+                  )}
+                  <div className="space-y-1">
+                    <h4 className="font-semibold text-sm">
+                      {seedResult.alreadySeeded
+                        ? "Curriculum Already Up to Date"
+                        : "Curriculum Successfully Seeded!"}
+                    </h4>
+                    <p className="text-xs leading-relaxed opacity-90">
+                      {seedResult.message}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {seedResult.stats && (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-lg border border-border/60 bg-muted/30 p-3 text-center">
+                    <p className="text-[11px] font-medium text-muted-foreground">Classes</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-foreground">
+                      {seedResult.alreadySeeded
+                        ? seedResult.stats.totalClasses
+                        : `+${seedResult.stats.classesCreated}`}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {seedResult.alreadySeeded ? "Existing in school" : "Newly created"}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/60 bg-muted/30 p-3 text-center">
+                    <p className="text-[11px] font-medium text-muted-foreground">Subjects</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-foreground">
+                      {seedResult.alreadySeeded
+                        ? seedResult.stats.totalSubjects
+                        : `+${seedResult.stats.subjectsCreated}`}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {seedResult.alreadySeeded ? "Existing in school" : "Newly created"}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/60 bg-muted/30 p-3 text-center">
+                    <p className="text-[11px] font-medium text-muted-foreground">Chapters</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-foreground">
+                      {seedResult.alreadySeeded ? "Synced" : `+${seedResult.stats.chaptersCreated}`}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {seedResult.alreadySeeded ? "Already present" : "Newly created"}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/60 bg-muted/30 p-3 text-center">
+                    <p className="text-[11px] font-medium text-muted-foreground">Topics</p>
+                    <p className="mt-1 font-mono text-lg font-bold text-foreground">
+                      {seedResult.alreadySeeded ? "Synced" : `+${seedResult.stats.topicsCreated}`}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {seedResult.alreadySeeded ? "Already present" : "Newly created"}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <DialogFooter>
+                <Button
+                  onClick={() => {
+                    setSeedModalOpen(false);
+                    setSeedResult(null);
+                    setSeedingSchool(null);
+                  }}
+                  className="w-full sm:w-auto"
+                >
+                  Done
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <div className="space-y-5 py-2">
+              {seedingSchool && (
+                <div className="rounded-xl border border-border/60 bg-muted/30 p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-[Nunito] text-xs font-semibold text-muted-foreground">
+                      Target School Tenant
+                    </span>
+                    <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-bold">
+                      ID: {seedingSchool.id.slice(0, 14)}...
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <h3 className="font-[Rasa] text-lg font-bold text-foreground">
+                      {seedingSchool.name}
+                    </h3>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      ({seedingSchool.slug})
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Curriculum Included in Seeder (ncert_science_seeder.json)
+                </h4>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="rounded-lg border border-border/50 bg-background/60 p-3 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      <p className="text-xs font-semibold">Standards</p>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Std 11 & Std 12 (Science Stream)
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/50 bg-background/60 p-3 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      <p className="text-xs font-semibold">Subjects (10 Courses)</p>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Physics, Chemistry, Biology, Mathematics, Computer Science
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/50 bg-background/60 p-3 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      <p className="text-xs font-semibold">Dual Mediums</p>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      English & Gujarati (matched with bilingual pair codes)
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/50 bg-background/60 p-3 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      <p className="text-xs font-semibold">Hierarchy</p>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Complete Chapter list with all corresponding Topics
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Safeguard Highlights */}
+              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3.5 space-y-2">
+                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold text-xs">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Tenant Isolation & Safety Guarantees</span>
+                </div>
+                <ul className="space-y-1.5 text-[11px] text-muted-foreground list-disc list-inside">
+                  <li>
+                    <strong className="text-foreground font-medium">Tenant Scoped:</strong> Seeder runs strictly against school ID{" "}
+                    <code className="font-mono text-emerald-600 dark:text-emerald-400">
+                      {seedingSchool?.id}
+                    </code>
+                    . Other schools are never affected.
+                  </li>
+                  <li>
+                    <strong className="text-foreground font-medium">Idempotent (Zero Duplicate):</strong> If this school already has classes, subjects, or chapters, existing rows will be preserved. Only missing records are inserted.
+                  </li>
+                </ul>
+              </div>
+
+              <DialogFooter className="gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isSeeding}
+                  onClick={() => setSeedModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <LoadingButton
+                  type="button"
+                  loading={isSeeding}
+                  loadingText="Seeding Curriculum..."
+                  onClick={() => void handleConfirmSeed()}
+                  className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  {!isSeeding && <Sparkles className="h-4 w-4" />}
+                  Seed Curriculum Now
+                </LoadingButton>
+              </DialogFooter>
             </div>
           )}
         </DialogContent>

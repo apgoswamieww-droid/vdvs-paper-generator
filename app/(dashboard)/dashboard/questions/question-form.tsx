@@ -795,7 +795,7 @@ export function QuestionForm({
             }
           }}
         >
-          <SelectTrigger className="w-full bg-slate-950">
+          <SelectTrigger className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -869,7 +869,7 @@ export function QuestionForm({
                   loadingText="Translating…"
                   disabled={isSubmitting}
                   onClick={() => void aiFillTranslation()}
-                  className="border-zinc-800 bg-zinc-950 text-zinc-100 shadow-sm hover:bg-zinc-900 hover:text-zinc-100"
+                  className="border-border bg-card text-foreground shadow-sm hover:bg-muted"
                 >
                   <Sparkles className="mr-1 h-3.5 w-3.5" />
                   AI Translate to {MEDIUM_LABELS[medium]}
@@ -893,7 +893,6 @@ export function QuestionForm({
                     }
                   }}
                   placeholder="Search by code (#506892) or question text"
-                  className="bg-slate-950"
                 />
                 <Button
                   type="button"
@@ -1023,7 +1022,7 @@ export function QuestionForm({
                 loadingText="Translating…"
                 disabled={isSubmitting}
                 onClick={() => void aiGenerateCounterpart()}
-                className="border-zinc-800 bg-zinc-950 text-zinc-100 shadow-sm hover:bg-zinc-900 hover:text-zinc-100"
+                className="border-border bg-card text-foreground shadow-sm hover:bg-muted"
               >
                 <Sparkles className="mr-1 h-3.5 w-3.5" />
                 AI Generate Translation
@@ -1054,7 +1053,7 @@ export function QuestionForm({
               setValue("topicId", "");
             }}
           >
-            <SelectTrigger className="w-full bg-slate-950" aria-invalid={!!classError}>
+            <SelectTrigger className="w-full" aria-invalid={!!classError}>
               <SelectValue placeholder="Select class" />
             </SelectTrigger>
             <SelectContent>
@@ -1080,7 +1079,7 @@ export function QuestionForm({
               setValue("topicId", "");
             }}
           >
-            <SelectTrigger className="w-full bg-slate-950" aria-invalid={!!errors.subjectId}>
+            <SelectTrigger className="w-full" aria-invalid={!!errors.subjectId}>
               <SelectValue placeholder={classIdState ? "Select subject" : "Select class first"} />
             </SelectTrigger>
             <SelectContent>
@@ -1105,7 +1104,7 @@ export function QuestionForm({
               setValue("topicId", "");
             }}
           >
-            <SelectTrigger className="w-full bg-slate-950" aria-invalid={!!errors.chapterId}>
+            <SelectTrigger className="w-full" aria-invalid={!!errors.chapterId}>
               <SelectValue placeholder={subjectId ? "Select chapter" : "Select subject first"} />
             </SelectTrigger>
             <SelectContent>
@@ -1127,7 +1126,7 @@ export function QuestionForm({
             value={topicId || null}
             onValueChange={(v) => setValue("topicId", typeof v === "string" ? v : "")}
           >
-            <SelectTrigger className="w-full bg-slate-950" aria-invalid={!!errors.topicId}>
+            <SelectTrigger className="w-full" aria-invalid={!!errors.topicId}>
               <SelectValue placeholder={chapterId ? "Select topic" : "Select chapter first"} />
             </SelectTrigger>
             <SelectContent>
@@ -1153,7 +1152,7 @@ export function QuestionForm({
               v && setValue("questionType", v as QuestionFormInput["questionType"], { shouldValidate: true })
             }
           >
-            <SelectTrigger className="w-full bg-slate-950">
+            <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1172,7 +1171,7 @@ export function QuestionForm({
             value={watch("difficulty")}
             onValueChange={(v) => v && setValue("difficulty", v as QuestionFormInput["difficulty"], { shouldValidate: true })}
           >
-            <SelectTrigger className="w-full bg-slate-950">
+            <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1186,7 +1185,7 @@ export function QuestionForm({
         </div>
         <div className="space-y-1.5">
           <Label>Marks</Label>
-          <Input type="number" step="0.5" min="0.5" {...register("marks")} className="bg-slate-950" />
+          <Input type="number" step="0.5" min="0.5" {...register("marks")} />
           {errors.marks && <p className="text-xs text-red-400">{String(errors.marks.message)}</p>}
         </div>
         <div className="space-y-1.5">
@@ -1196,7 +1195,7 @@ export function QuestionForm({
             value={watch("bloomLevel")}
             onValueChange={(v) => v && setValue("bloomLevel", v as QuestionFormInput["bloomLevel"], { shouldValidate: true })}
           >
-            <SelectTrigger className="w-full bg-slate-950">
+            <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1253,7 +1252,7 @@ export function QuestionForm({
               )
             }
           >
-            <SelectTrigger className="w-full bg-slate-950" aria-invalid={!!errors.caseStudyFormat}>
+            <SelectTrigger className="w-full" aria-invalid={!!errors.caseStudyFormat}>
               <SelectValue placeholder="Select format" />
             </SelectTrigger>
             <SelectContent>
@@ -1283,11 +1282,11 @@ export function QuestionForm({
         </div>
         <div className="space-y-1.5">
           <Label>Preview</Label>
-          <div className="min-h-24 rounded-lg border border-slate-800 bg-slate-950 p-3 text-sm text-slate-200">
+          <div className="min-h-24 rounded-lg border border-border bg-card p-3 text-sm text-foreground">
             {questionText ? (
               <KaTeXRenderer text={questionText} />
             ) : (
-              <span className="text-slate-600">Live preview…</span>
+              <span className="text-muted-foreground">Live preview…</span>
             )}
 
             {/* Options in the selected layout — mirrors the printed paper. */}
@@ -1323,13 +1322,13 @@ export function QuestionForm({
                     .filter((p) => p?.left?.trim())
                     .map((p, i) => (
                       <div key={i} className="flex items-baseline gap-1.5 text-[13px]">
-                        <span className="shrink-0 text-slate-400">
+                        <span className="shrink-0 text-muted-foreground">
                           ({String.fromCharCode(97 + i)})
                         </span>
                         <span className="min-w-0">
                           <KaTeXRenderer text={p.left} />
                         </span>
-                        <span className="shrink-0 text-slate-500">→</span>
+                        <span className="shrink-0 text-muted-foreground">→</span>
                         <span className="min-w-0">
                           <KaTeXRenderer text={p.right} />
                         </span>
@@ -1343,7 +1342,7 @@ export function QuestionForm({
 
       {/* MCQ options */}
       {questionType === "MCQ" && (
-        <div className="space-y-2 rounded-lg border border-slate-800 p-3">
+        <div className="space-y-2 rounded-lg border border-border p-3">
           <div className="flex items-center justify-between">
             <Label>Options (tick the correct one)</Label>
             <Button
@@ -1395,7 +1394,7 @@ export function QuestionForm({
           ))}
           {optionsRootError && <p className="text-xs text-red-400">{optionsRootError}</p>}
 
-          <div className="space-y-1.5 border-t border-slate-800 pt-3">
+          <div className="space-y-1.5 border-t border-border pt-3">
             <Label>Option layout</Label>
             <Select
               items={OPTION_LAYOUT_ORDER.map((l) => ({
@@ -1407,7 +1406,7 @@ export function QuestionForm({
                 v && setValue("layout", v as McqLayoutMode, { shouldValidate: true })
               }
             >
-              <SelectTrigger className="w-full bg-slate-950">
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1427,7 +1426,7 @@ export function QuestionForm({
 
       {/* Match pairs */}
       {questionType === "MATCH_THE_FOLLOWING" && (
-        <div className="space-y-2 rounded-lg border border-slate-800 p-3">
+        <div className="space-y-2 rounded-lg border border-border p-3">
           <div className="flex items-center justify-between">
             <Label>Pairs</Label>
             <Button
@@ -1449,7 +1448,7 @@ export function QuestionForm({
                   placeholder="Left item"
                 />
               </div>
-              <span className="mt-2 shrink-0 text-slate-500">→</span>
+              <span className="mt-2 shrink-0 text-muted-foreground">→</span>
               <div className="min-w-0 flex-1">
                 <AdvancedCustomEditor
                   compact
@@ -1490,7 +1489,6 @@ export function QuestionForm({
                 value={answerKey ?? ""}
                 onChange={(e) => setValue("answerKey", e.target.value, { shouldValidate: true })}
                 placeholder="e.g. 42, -3.5 or 1/2"
-                className="bg-slate-950"
               />
               <p className="text-[11px] text-muted-foreground">
                 Students type this value instead of picking an option. Fractions like 1/2 are
@@ -1509,7 +1507,7 @@ export function QuestionForm({
               value={watch("answerKey") || null}
               onValueChange={(v) => setValue("answerKey", typeof v === "string" ? v : "")}
             >
-              <SelectTrigger className="w-full bg-slate-950">
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select answer" />
               </SelectTrigger>
               <SelectContent>
@@ -1542,11 +1540,11 @@ export function QuestionForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label>Tags (comma separated)</Label>
-          <Input placeholder="algebra, gseb-2024" {...register("tags")} className="bg-slate-950" />
+          <Input placeholder="algebra, gseb-2024" {...register("tags")} />
         </div>
         <div className="space-y-1.5">
           <Label>Previous year tag</Label>
-          <Input placeholder="e.g. GSEB 2023" {...register("previousYearTag")} className="bg-slate-950" />
+          <Input placeholder="e.g. GSEB 2023" {...register("previousYearTag")} />
           {errors.previousYearTag && (
             <p className="text-xs text-red-400">{errors.previousYearTag.message}</p>
           )}
@@ -1570,7 +1568,7 @@ export function QuestionForm({
               submitModeRef.current = "autoTranslate";
               void onSubmit();
             }}
-            className="border-zinc-800 bg-zinc-950 text-zinc-100 shadow-sm hover:bg-zinc-900 hover:text-zinc-100"
+            className="border-border bg-card text-foreground shadow-sm hover:bg-muted"
           >
             <Sparkles className="mr-1.5 h-3.5 w-3.5" />
             Auto-Translate &amp; Save Both Languages
