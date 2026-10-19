@@ -777,6 +777,20 @@ export function QuestionForm({
         </div>
       </div>
 
+      {tree.length === 0 && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 flex items-center gap-3">
+          <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0" />
+          <div>
+            <p className="font-semibold text-amber-700 dark:text-amber-400">
+              No assigned subjects found
+            </p>
+            <p className="text-sm text-muted-foreground">
+              You do not have any subjects assigned to your account. Please ask your school administrator to assign subjects to you before adding questions.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Medium — first field */}
       <div className="space-y-1.5">
         <Label>Medium *</Label>

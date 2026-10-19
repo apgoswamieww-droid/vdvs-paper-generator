@@ -168,16 +168,16 @@ describe("reviewQuestion", () => {
     expect(notifyManyMock).not.toHaveBeenCalled();
   });
 
-  it("refuses non-teacher sessions without notifying anyone", async () => {
+  it("refuses unauthorized sessions without notifying anyone", async () => {
     requireSessionMock.mockResolvedValue({
-      id: "admin-1",
-      role: "SCHOOL_ADMIN",
+      id: "student-1",
+      role: "STUDENT",
       schoolId: "school-1",
     });
 
     const result = await reviewQuestion({ id: "q1", action: "approve" });
 
-    expect(result).toEqual({ success: false, error: "Only teachers can review questions." });
+    expect(result).toEqual({ success: false, error: "Only teachers or school admins can review questions." });
     expect(prismaMock.question.update).not.toHaveBeenCalled();
     expect(notifyManyMock).not.toHaveBeenCalled();
   });

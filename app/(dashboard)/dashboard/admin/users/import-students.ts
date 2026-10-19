@@ -373,6 +373,9 @@ export async function importStudentsFromExcel(
           userId: session.id,
         },
       });
+    }, {
+      maxWait: 20_000,
+      timeout: 90_000,
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {

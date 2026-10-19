@@ -264,7 +264,7 @@ export function AiGeneratorClient({
       setExpanded(null);
       toast.success(`Generated ${prepared.length} questions. Review them below.`);
     } catch {
-      toast.error("Could not reach the AI generator. Is the OmniRoute gateway running?");
+      toast.error(`Could not reach the AI provider (${gateway.provider ?? "AI"}). Check your settings.`);
       void recheckGateway();
     } finally {
       setGenerating(false);
@@ -404,7 +404,7 @@ export function AiGeneratorClient({
       );
       toast.success("Question replaced.");
     } catch {
-      toast.error("Could not reach the AI generator. Is the OmniRoute gateway running?");
+      toast.error(`Could not reach the AI provider (${gateway.provider ?? "AI"}). Check your settings.`);
       void recheckGateway();
     } finally {
       setReplacingIndex(null);
@@ -667,7 +667,7 @@ export function AiGeneratorClient({
               type="button"
               onClick={generate}
               disabled={generating || gatewayDown}
-              title={gatewayDown ? "Start the OmniRoute gateway, then re-check the status above" : undefined}
+              title={gatewayDown ? "Verify your AI provider configuration, then re-check the status above" : undefined}
               className="gap-2 font-[Nunito]"
             >
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}

@@ -33,6 +33,7 @@ import {
   Presentation,
   Loader2,
   CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 import {
   Dialog,
@@ -923,6 +924,19 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
           <h2 className="text-2xl font-bold text-foreground">Select Exam Type</h2>
           <p className="text-muted-foreground mt-1">Choose an exam pattern to start with, or start from scratch.</p>
         </div>
+        {taxonomy.length === 0 && (
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 flex items-center gap-3">
+            <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0" />
+            <div>
+              <p className="font-semibold text-amber-700 dark:text-amber-400">
+                No assigned subjects found
+              </p>
+              <p className="text-sm text-muted-foreground">
+                You do not have any subjects assigned to your account. Please ask your school administrator to assign subjects to you before creating papers.
+              </p>
+            </div>
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {EXAM_PRESETS.map((preset) => (
             <Card 
@@ -1115,6 +1129,20 @@ export function PaperBuilderClient({ taxonomy, paperDefaults, templates: initial
         {actionState && !actionState.success && (
           <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
             {actionState.error}
+          </div>
+        )}
+
+        {taxonomy.length === 0 && (
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 flex items-center gap-3">
+            <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0" />
+            <div>
+              <p className="font-semibold text-amber-700 dark:text-amber-400">
+                No assigned subjects found
+              </p>
+              <p className="text-sm text-muted-foreground">
+                You do not have any subjects assigned to your account. Please ask your school administrator to assign subjects to you before creating papers.
+              </p>
+            </div>
           </div>
         )}
 

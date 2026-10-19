@@ -24,6 +24,7 @@ vi.mock("@/app/(dashboard)/dashboard/questions/actions", () => ({
   listQuestions: listQuestionsMock,
   getQuestionsByIds: vi.fn(async () => []),
   getTranslationMap: vi.fn(async () => ({})),
+  getAvailableQuestionCount: vi.fn(async () => 0),
   findReplacementQuestions: vi.fn(async () => ({
     items: [],
     meta: { page: 1, pageSize: 15, total: 0, totalPages: 1 },
@@ -103,9 +104,17 @@ async function render(node: ReactNode): Promise<HTMLElement> {
 async function renderBuilder(): Promise<HTMLElement> {
   listQuestionsMock.mockReset();
   listQuestionsMock.mockResolvedValue({ items: [], meta: EMPTY_META });
-  return render(
+  const el = await render(
     <PaperBuilderClient taxonomy={TAXONOMY} paperDefaults={PAPER_DEFAULTS} templates={[]} />
   );
+  // Enter builder via "Custom" card from initial examSelection step
+  const customCard = [...el.querySelectorAll(".cursor-pointer")].find((c) =>
+    (c.textContent ?? "").includes("Custom")
+  );
+  if (customCard) {
+    await click(customCard);
+  }
+  return el;
 }
 
 afterEach(async () => {

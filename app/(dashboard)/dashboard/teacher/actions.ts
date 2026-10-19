@@ -3,6 +3,8 @@
 import { requireSession } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import type { ActionState } from "@/lib/validations";
+import { teacherSubjectIds } from "@/lib/question-scope";
+import type { Prisma } from "@prisma/client";
 
 export type AssignmentDTO = {
   id: string;
@@ -23,14 +25,29 @@ export async function getAssignmentFormData(): Promise<{
   classes: { id: string; name: string }[];
 }> {
   const session = await requireSession();
+  let paperWhere: Prisma.PaperWhereInput = { schoolId: session.schoolId };
+  let classWhere: Prisma.ClassLevelWhereInput = { schoolId: session.schoolId };
+
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    paperWhere = {
+      schoolId: session.schoolId,
+      subjectId: { in: mySubjects },
+    };
+    classWhere = {
+      schoolId: session.schoolId,
+      subjects: { some: { id: { in: mySubjects } } },
+    };
+  }
+
   const [papers, classes] = await Promise.all([
     prisma.paper.findMany({
-      where: { schoolId: session.schoolId },
+      where: paperWhere,
       select: { id: true, title: true },
       orderBy: { createdAt: "desc" },
     }),
     prisma.classLevel.findMany({
-      where: { schoolId: session.schoolId },
+      where: classWhere,
       select: { id: true, name: true },
       orderBy: { order: "asc" },
     }),

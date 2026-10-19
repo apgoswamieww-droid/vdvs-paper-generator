@@ -1,6 +1,7 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { buildQuestionTemplateDocx, templateFileName } from "@/lib/docx-table-template";
 import { requireSession } from "@/lib/session";
+import { teacherSubjectIds } from "@/lib/question-scope";
 import prisma from "@/lib/prisma";
 
 // ============================================================
@@ -19,12 +20,13 @@ const DOCX_CONTENT_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 export async function GET(request: Request) {
-  let schoolId: string;
+  let session;
   try {
-    schoolId = (await requireSession()).schoolId;
+    session = await requireSession();
   } catch {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const schoolId = session.schoolId;
 
   const url = new URL(request.url);
   const subjectId = url.searchParams.get("subjectId")?.trim() ?? "";
@@ -38,6 +40,16 @@ export async function GET(request: Request) {
       { error: "Choose a subject and chapter before downloading the template." },
       { status: 400 }
     );
+  }
+
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    if (!mySubjects.includes(subjectId)) {
+      return NextResponse.json(
+        { error: "You can only download templates for your assigned subjects." },
+        { status: 403 }
+      );
+    }
   }
 
   // Resolve subject + chapter + class in one go, scoped to the tenant.
@@ -102,14 +114,18 @@ export async function GET(request: Request) {
     count
   );
 
+  const filename = templateFileName(
+    subject.classLevel.name,
+    subject.name,
+    chapter.name,
+    topicName
+  );
+
   return new NextResponse(bytes as unknown as BodyInit, {
     status: 200,
     headers: {
       "Content-Type": DOCX_CONTENT_TYPE,
-      "Content-Disposition": `attachment; filename="${templateFileName(
-        subject.classLevel.name,
-        subject.name
-      )}"`,
+      "Content-Disposition": `attachment; filename="${encodeURIComponent(filename)}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
       "Content-Length": String(bytes.length),
       "Cache-Control": "no-store",
     },

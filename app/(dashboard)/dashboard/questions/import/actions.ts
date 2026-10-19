@@ -34,6 +34,7 @@ import { questionFormSchema } from "@/lib/validations";
 import { toQuestionData } from "@/lib/question-mapper";
 import { randomQuestionCode } from "@/lib/question-code";
 import { parseQuestionDocx, metaWarning, type ParsedQuestionDraft } from "@/lib/docx-table-parser";
+import { teacherSubjectIds } from "@/lib/question-scope";
 
 // 2 MB. A question table is a few KB, so this is ~200 questions — well
 // past anything a teacher fills in by hand.
@@ -256,6 +257,19 @@ export async function parseImportFile(formData: FormData): Promise<ParseImportRe
     return { ...empty, fileName: upload.name, contentHash, ok: false, error: targetCheck.error };
   }
 
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    if (!mySubjects.includes(targets.subjectId)) {
+      return {
+        ...empty,
+        fileName: upload.name,
+        contentHash,
+        ok: false,
+        error: "You can only import questions into your assigned subjects.",
+      };
+    }
+  }
+
   const parsed = parseQuestionDocx(new Uint8Array(buffer));
 
   // The file records which chapter it was generated for. If the teacher
@@ -352,6 +366,13 @@ export async function commitImport(input: {
 
   const targetCheck = await assertTargetsBelongToSchool(session.schoolId, input.targets);
   if (!targetCheck.ok) return fail(targetCheck.error);
+
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    if (!mySubjects.includes(input.targets.subjectId)) {
+      return fail("You can only import questions into your assigned subjects.");
+    }
+  }
 
   // Idempotency: the same file twice must not double the bank.
   if (input.contentHash) {
@@ -468,6 +489,9 @@ export async function commitImport(input: {
       });
 
       return { imported, auditId: audit.id };
+    }, {
+      maxWait: 20_000,
+      timeout: 90_000,
     });
 
     revalidatePath("/dashboard/questions");

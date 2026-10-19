@@ -8,7 +8,7 @@
 // ============================================================
 
 import { z } from "zod";
-import { omniChat, OmniRouteError } from "@/lib/ai/omniroutes";
+import { aiChat, AiError } from "@/lib/ai/provider";
 
 export type TranslateTargetLanguage = "Gujarati" | "English";
 
@@ -78,7 +78,7 @@ export async function translateQuestion(
   if (input.answerKey?.trim()) payload.answerKey = input.answerKey;
   if (input.explanation?.trim()) payload.explanation = input.explanation;
 
-  const content = await omniChat({
+  const content = await aiChat({
     system: TRANSLATE_SYSTEM_PROMPT.replaceAll("{{TARGET}}", input.targetLanguage),
     user: `Question type: ${input.questionType}\nTarget language: ${input.targetLanguage}\nTranslate the question below into ${input.targetLanguage}:\n${JSON.stringify(payload)}`,
     temperature: 0.2,
@@ -88,13 +88,13 @@ export async function translateQuestion(
   try {
     parsed = JSON.parse(stripFencedJson(content));
   } catch {
-    throw new OmniRouteError(
+    throw new AiError(
       "AI translation returned an unreadable response. Please try again."
     );
   }
   const result = translatedSchema.safeParse(parsed);
   if (!result.success) {
-    throw new OmniRouteError(
+    throw new AiError(
       "AI translation returned an unexpected shape. Please try again."
     );
   }
@@ -102,7 +102,7 @@ export async function translateQuestion(
   const out = result.data;
   // Fidelity checks: a translation must never change the question's structure.
   if (input.options?.length && (!out.options || out.options.length !== input.options.length)) {
-    throw new OmniRouteError(
+    throw new AiError(
       "AI translation changed the number of options. Please try again."
     );
   }
@@ -110,7 +110,7 @@ export async function translateQuestion(
     input.matchPairs?.length &&
     (!out.matchPairs || out.matchPairs.length !== input.matchPairs.length)
   ) {
-    throw new OmniRouteError(
+    throw new AiError(
       "AI translation changed the number of match pairs. Please try again."
     );
   }

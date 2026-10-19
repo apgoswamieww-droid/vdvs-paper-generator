@@ -487,13 +487,27 @@ export function buildQuestionTemplateDocx(
   return buildDocx(buildDocumentXml(out.join(""), defaultSectPr()));
 }
 
-/** Download filename carrying the class and subject, for teachers' folders. */
-export function templateFileName(classLevel: string, subject: string): string {
+/** Download filename carrying the class, subject, chapter, and optional topic, for teachers' folders. */
+export function templateFileName(
+  classLevel: string,
+  subject: string,
+  chapter?: string | null,
+  topic?: string | null
+): string {
   const slug = (s: string) =>
     s
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/[^\p{L}\p{M}\p{N}0-9-]+/gu, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 40) || "class";
-  return `${slug(classLevel)}-${slug(subject)}-questions.docx`;
+
+  const parts = [slug(classLevel), slug(subject)];
+  if (chapter && chapter.trim()) {
+    parts.push(slug(chapter));
+  }
+  if (topic && topic.trim()) {
+    parts.push(slug(topic));
+  }
+
+  return `${parts.join("-")}-questions.docx`;
 }

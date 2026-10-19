@@ -58,6 +58,7 @@ import { KaTeXRenderer } from "@/components/shared/katex-text";
 import { cn } from "cn";
 import type { TaxonomyNode } from "../actions";
 import { nodeLabel, taxLabel } from "@/lib/taxonomy-label";
+import { templateFileName } from "@/lib/docx-table-template";
 import {
   commitImport,
   parseImportFile,
@@ -140,7 +141,44 @@ export function ImportDialog({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "question-import-template.docx";
+
+      const selectedClass = tree.find((c) => c.id === classId);
+      const selectedSubject = subjects.find((s) => s.id === subjectId);
+      const selectedChapter = chapters.find((c) => c.id === chapterId);
+      const selectedTopic = topics.find((t) => t.id === topicId);
+
+      let filename = "";
+      const disposition = res.headers.get("content-disposition");
+      if (disposition) {
+        const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+        if (utf8Match?.[1]) {
+          try {
+            filename = decodeURIComponent(utf8Match[1].trim());
+          } catch {
+            filename = utf8Match[1].trim();
+          }
+        } else {
+          const match = disposition.match(/filename="?([^";]+)"?/i);
+          if (match?.[1]) {
+            try {
+              filename = decodeURIComponent(match[1].trim());
+            } catch {
+              filename = match[1].trim();
+            }
+          }
+        }
+      }
+
+      if (!filename) {
+        filename = templateFileName(
+          selectedClass?.name ?? "class",
+          selectedSubject?.name ?? "subject",
+          selectedChapter?.name ?? "chapter",
+          selectedTopic?.name ?? null
+        );
+      }
+
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

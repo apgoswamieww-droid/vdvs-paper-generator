@@ -1628,14 +1628,29 @@ export type TaxonomyNode = {
   children: TaxonomyNode[];
 };
 
-export async function getTaxonomyTree(): Promise<TaxonomyNode[]> {
-  const { schoolId } = await requireSession();
+export async function getTaxonomyTree(options?: {
+  unconstrained?: boolean;
+}): Promise<TaxonomyNode[]> {
+  const session = await requireSession();
+
+  let subjectWhere: Prisma.SubjectWhereInput = {};
+  let classWhere: Prisma.ClassLevelWhereInput = { schoolId: session.schoolId };
+
+  if (!options?.unconstrained && session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    subjectWhere = { id: { in: mySubjects } };
+    classWhere = {
+      schoolId: session.schoolId,
+      subjects: { some: subjectWhere },
+    };
+  }
 
   const classLevels = await prisma.classLevel.findMany({
-    where: { schoolId },
+    where: classWhere,
     orderBy: { order: "asc" },
     include: {
       subjects: {
+        where: subjectWhere,
         orderBy: { name: "asc" },
         include: {
           _count: { select: { questions: true } },
@@ -1920,6 +1935,11 @@ export async function getAvailableQuestionCount(languages: string[]): Promise<nu
     schoolId: session.schoolId,
     status: "APPROVED",
   };
+
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    where.subjectId = { in: mySubjects };
+  }
   
   if (languages.length > 1) {
     where.translationGroupId = { not: null };

@@ -118,12 +118,14 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          {/* AI Generator option hidden as requested:
           <Link href="/dashboard/admin/ai-generator">
             <Button variant="outline" className="gap-2">
               <Sparkles className="h-4 w-4" />
               AI Generator
             </Button>
           </Link>
+          */}
           <Link href="/dashboard/papers/new">
             <Button className="gap-2">
               <Plus className="h-4 w-4" />
@@ -279,12 +281,14 @@ export default async function DashboardPage() {
                 </div>
               </>
             )}
+            {/* AI Generator link hidden as requested:
             <Link
               href="/dashboard/admin/ai-generator"
               className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
             >
               Open AI generator <ArrowRight className="h-3 w-3" />
             </Link>
+            */}
           </CardContent>
         </Card>
 
@@ -468,7 +472,7 @@ export default async function DashboardPage() {
             {[
               { label: "Users & Staff", href: "/dashboard/admin/users", icon: Users },
               { label: "Classes & Subjects", href: "/dashboard/taxonomy", icon: FolderTree },
-              { label: "AI Generator", href: "/dashboard/admin/ai-generator", icon: Sparkles },
+              // { label: "AI Generator", href: "/dashboard/admin/ai-generator", icon: Sparkles },
               { label: "All Papers", href: "/dashboard/papers", icon: FileText },
               { label: "Question Bank", href: "/dashboard/questions", icon: HelpCircle },
             ].map((a) => (

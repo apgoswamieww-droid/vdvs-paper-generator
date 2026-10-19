@@ -10,7 +10,9 @@
 //    OMNIROUTES_MODEL     default "auto" (gateway picks the best provider)
 // ============================================================
 
-export class OmniRouteError extends Error {
+import { AiError, AiGatewayStatus, AiChatOptions } from "./types";
+
+export class OmniRouteError extends AiError {
   constructor(message: string) {
     super(message);
     this.name = "OmniRouteError";
@@ -19,8 +21,8 @@ export class OmniRouteError extends Error {
 
 export function omniRouteConfig() {
   const baseUrl = (process.env.OMNIROUTES_BASE_URL ?? "http://localhost:20128/v1").replace(/\/+$/, "");
-  const apiKey = process.env.OMNIROUTES_API_KEY ?? "";
-  const model = process.env.OMNIROUTES_MODEL ?? "auto";
+  const apiKey = (process.env.OMNIROUTES_API_KEY ?? "").trim();
+  const model = (process.env.OMNIROUTES_MODEL ?? "auto").trim();
   return { baseUrl, apiKey, model };
 }
 
@@ -29,11 +31,6 @@ export function omniRouteDisplayUrl() {
   return omniRouteConfig().baseUrl.replace(/\/v1\/?$/i, "");
 }
 
-// Node's undici fetch wraps low-level socket failures in a
-// `TypeError: fetch failed` whose `cause` chain holds the real
-// error (with a `code` like ECONNREFUSED). Walk that chain to
-// classify the failure so users get an actionable message instead
-// of a generic "fetch failed".
 function findErrorCode(err: unknown, depth = 0): string | null {
   if (!err || typeof err !== "object" || depth > 4) return null;
   const code = (err as { code?: unknown }).code;
@@ -78,13 +75,7 @@ export function friendlyGatewayError(baseUrl: string, err: unknown): OmniRouteEr
   }
 }
 
-export async function omniChat(opts: {
-  system: string;
-  user: string;
-  temperature?: number;
-  maxTokens?: number;
-  timeoutMs?: number;
-}): Promise<string> {
+export async function omniChat(opts: AiChatOptions): Promise<string> {
   const { baseUrl, apiKey, model } = omniRouteConfig();
   const timeoutMs = opts.timeoutMs ?? 150_000;
   const controller = new AbortController();
@@ -135,14 +126,7 @@ export async function omniChat(opts: {
 //  is up; only socket/timeout failures mean it is down.
 // ------------------------------------------------------------
 
-export type OmniGatewayStatus = {
-  online: boolean;
-  baseUrl: string;
-  displayUrl: string;
-  model: string;
-  /** Short human detail, e.g. "ready" or the failure reason. */
-  detail: string;
-};
+export type OmniGatewayStatus = AiGatewayStatus;
 
 export async function omniStatus(timeoutMs = 4_000): Promise<OmniGatewayStatus> {
   const { baseUrl, apiKey, model } = omniRouteConfig();
@@ -166,6 +150,7 @@ export async function omniStatus(timeoutMs = 4_000): Promise<OmniGatewayStatus> 
           : `reachable (HTTP ${res.status})`;
     return {
       online: true,
+      provider: "omniroute",
       baseUrl,
       displayUrl,
       model,
@@ -173,7 +158,7 @@ export async function omniStatus(timeoutMs = 4_000): Promise<OmniGatewayStatus> 
     };
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
-      return { online: false, baseUrl, displayUrl, model, detail: "timed out" };
+      return { online: false, provider: "omniroute", baseUrl, displayUrl, model, detail: "timed out" };
     }
     const code = findErrorCode(err);
     const detail =
@@ -182,7 +167,7 @@ export async function omniStatus(timeoutMs = 4_000): Promise<OmniGatewayStatus> 
         : code
           ? `unreachable (${code})`
           : "unreachable";
-    return { online: false, baseUrl, displayUrl, model, detail };
+    return { online: false, provider: "omniroute", baseUrl, displayUrl, model, detail };
   } finally {
     clearTimeout(timer);
   }

@@ -285,7 +285,7 @@ export async function createManualPaper(
   const uniqueQuestionIds = [...new Set(allQuestionIds)];
   const validQuestions = await prisma.question.findMany({
     where: { id: { in: uniqueQuestionIds }, schoolId: session.schoolId },
-    select: { id: true, marks: true, status: true },
+    select: { id: true, marks: true, status: true, subjectId: true },
   });
 
   if (validQuestions.length !== uniqueQuestionIds.length) {
@@ -308,6 +308,21 @@ export async function createManualPaper(
       success: false,
       error: `${awaitingReview} question(s) are still awaiting review and cannot be used in a paper yet. Remove them and try again.`,
     };
+  }
+
+  // Teachers may only create papers in subjects assigned to them.
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    if (data.subjectId && !mySubjects.includes(data.subjectId)) {
+      return { success: false, error: "You can only create papers in your assigned subjects." };
+    }
+    const disallowedQuestions = validQuestions.filter((q) => !mySubjects.includes(q.subjectId));
+    if (disallowedQuestions.length > 0) {
+      return {
+        success: false,
+        error: "You can only select questions from your assigned subjects.",
+      };
+    }
   }
 
   // Build question marks lookup
@@ -421,6 +436,14 @@ export async function createBlueprintPaper(
   });
   if (!subject) {
     return { success: false, error: "Subject not found in your school." };
+  }
+
+  // Teachers may only generate papers in subjects assigned to them.
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    if (!mySubjects.includes(data.subjectId)) {
+      return { success: false, error: "You can only generate papers in your assigned subjects." };
+    }
   }
 
   // Heading template must belong to this school.
@@ -579,9 +602,16 @@ export async function updatePaper(
 
   const existing = await prisma.paper.findFirst({
     where: { id, schoolId: session.schoolId },
-    select: { id: true, headerTemplateId: true },
+    select: { id: true, headerTemplateId: true, subjectId: true },
   });
   if (!existing) return { success: false, error: "Paper not found." };
+
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    if (existing.subjectId && !mySubjects.includes(existing.subjectId)) {
+      return { success: false, error: "You can only update papers in your assigned subjects." };
+    }
+  }
 
   const data = parsed.data;
   const updateData: Prisma.PaperUpdateInput = {};
@@ -915,7 +945,8 @@ export async function replacePaperQuestion(input: {
   currentQuestionId: string;
   newQuestionId: string;
 }): Promise<ActionState> {
-  const { schoolId } = await requireSession();
+  const session = await requireSession();
+  const schoolId = session.schoolId;
 
   const section = await prisma.paperSection.findFirst({
     where: { id: input.sectionId, paper: { schoolId } },
@@ -929,10 +960,17 @@ export async function replacePaperQuestion(input: {
 
   const replacement = await prisma.question.findFirst({
     where: { id: input.newQuestionId, schoolId, isActive: true },
-    select: { id: true },
+    select: { id: true, subjectId: true },
   });
   if (!replacement) {
     return { success: false, error: "That question is not available in your school." };
+  }
+
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    if (!mySubjects.includes(replacement.subjectId)) {
+      return { success: false, error: "You can only select replacement questions from your assigned subjects." };
+    }
   }
 
   const existing = await prisma.paperSectionQuestion.findFirst({

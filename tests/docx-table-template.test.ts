@@ -329,4 +329,20 @@ describe("templateFileName", () => {
   it("falls back when a label has no usable characters", () => {
     expect(templateFileName("***", "###")).toBe("class-class-questions.docx");
   });
+
+  it("includes chapter and topic when provided", () => {
+    expect(
+      templateFileName("Std 10", "Science", "Chemical Reactions", "Balancing Equations")
+    ).toBe("std-10-science-chemical-reactions-balancing-equations-questions.docx");
+
+    expect(
+      templateFileName("Std 10", "Science", "Chemical Reactions", null)
+    ).toBe("std-10-science-chemical-reactions-questions.docx");
+  });
+
+  it("supports Unicode/Gujarati names in the filename", () => {
+    expect(
+      templateFileName("ધોરણ 10", "વિજ્ઞાન", "પ્રકરણ 1", "સમીકરણ")
+    ).toBe("ધોરણ-10-વિજ્ઞાન-પ્રકરણ-1-સમીકરણ-questions.docx");
+  });
 });

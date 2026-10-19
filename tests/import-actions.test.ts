@@ -14,6 +14,7 @@ const { prismaMock, requireSessionMock, revalidateMock } = vi.hoisted(() => ({
     topic: { findFirst: vi.fn() },
     question: { findUnique: vi.fn(), create: vi.fn() },
     questionImport: { findFirst: vi.fn(), create: vi.fn() },
+    teacherSubject: { findMany: vi.fn(async () => [{ subjectId: "sub_1" }]) },
     $transaction: vi.fn(),
   },
   requireSessionMock: vi.fn(),

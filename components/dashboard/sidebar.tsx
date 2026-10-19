@@ -56,7 +56,8 @@ const SCHOOL_ADMIN_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Users & Staff", href: "/dashboard/admin/users", icon: Users },
   { label: "Classes & Sections", href: "/dashboard/admin/classes", icon: GraduationCap },
-  { label: "AI Generator", href: "/dashboard/admin/ai-generator", icon: Sparkles },
+  // AI Generator option hidden as requested:
+  // { label: "AI Generator", href: "/dashboard/admin/ai-generator", icon: Sparkles },
   { label: "Review Questions", href: "/dashboard/teacher/questions/review", icon: ClipboardCheck },
   { label: "Papers", href: "/dashboard/papers", icon: FileText },
   { label: "Question Bank", href: "/dashboard/questions", icon: HelpCircle },

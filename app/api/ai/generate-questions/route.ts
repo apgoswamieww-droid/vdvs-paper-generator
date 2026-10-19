@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { resolveAdminScope } from "@/app/(dashboard)/dashboard/admin/scope";
-import { omniChat, OmniRouteError } from "@/lib/ai/omniroutes";
+import { aiChat, AiError } from "@/lib/ai/provider";
 import { BLOOM_LEVELS } from "@/lib/validations";
 
 export const runtime = "nodejs";
@@ -75,7 +75,7 @@ function parseJsonArray(content: string): unknown[] {
   const cleaned = stripFencedJson(content);
   const parsed: unknown = JSON.parse(cleaned);
   if (!Array.isArray(parsed)) {
-    throw new OmniRouteError("AI gateway did not return a JSON array of questions.");
+    throw new AiError("AI gateway did not return a JSON array of questions.");
   }
   return parsed;
 }
@@ -83,7 +83,7 @@ function parseJsonArray(content: string): unknown[] {
 function normalizeQuestion(raw: unknown, index: number) {
   const item = rawQuestionSchema.safeParse(raw);
   if (!item.success) {
-    throw new OmniRouteError(`Question ${index + 1} is missing required fields (questionText).`);
+    throw new AiError(`Question ${index + 1} is missing required fields (questionText).`);
   }
   const d = item.data;
 
@@ -219,7 +219,7 @@ export async function POST(req: Request) {
 
   let content: string;
   try {
-    content = await omniChat({
+    content = await aiChat({
       system: SYSTEM_PROMPT,
       user: buildUserPrompt(
         body,
@@ -233,7 +233,7 @@ export async function POST(req: Request) {
       ),
     });
   } catch (err) {
-    const message = err instanceof OmniRouteError ? err.message : "AI generation failed unexpectedly.";
+    const message = err instanceof AiError || err instanceof Error ? err.message : "AI generation failed unexpectedly.";
     return NextResponse.json({ ok: false, error: message }, { status: 502 });
   }
 
