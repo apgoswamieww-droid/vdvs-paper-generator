@@ -49,11 +49,17 @@ export function exportFileName(
   documentType: PaperDocumentType,
   format: ExportFormat,
   includeAnswerKey = false,
-  setCount = 1
+  setCount = 1,
+  setIndex?: number
 ): string {
   const ext = format === "pdf" ? "pdf" : "docx";
   const suffix = documentFileSuffix(documentType) || (includeAnswerKey ? "_answer_key" : "");
-  const sets = setCount > 1 ? "_all_sets" : "";
+  const sets =
+    setIndex !== undefined && setIndex >= 0
+      ? `_set_${String.fromCharCode(65 + setIndex)}`
+      : setCount > 1
+      ? "_all_sets"
+      : "";
   return `${fileSafe(paperTitle)}${suffix}${sets}.${ext}`;
 }
 
@@ -70,6 +76,8 @@ export async function downloadPaperExport(options: {
   pageOverrides?: PageConfig;
   /** Sets to include (1…N). Defaults to the paper's own configured count. */
   setCount?: number;
+  /** Optional specific set index to download (0 = Set A, 1 = Set B, etc.) */
+  setIndex?: number;
 }): Promise<void> {
   const {
     paperId,
@@ -79,6 +87,7 @@ export async function downloadPaperExport(options: {
     includeAnswerKey = false,
     pageOverrides,
     setCount,
+    setIndex,
   } = options;
 
   const meta = EXPORT_FORMATS.find((f) => f.value === format);
@@ -87,7 +96,7 @@ export async function downloadPaperExport(options: {
   const res = await fetch(meta.endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ paperId, documentType, includeAnswerKey, pageOverrides, setCount }),
+    body: JSON.stringify({ paperId, documentType, includeAnswerKey, pageOverrides, setCount, setIndex }),
   });
 
   if (!res.ok) {
@@ -104,7 +113,8 @@ export async function downloadPaperExport(options: {
     documentType,
     format,
     includeAnswerKey,
-    setCount ?? 1
+    setCount ?? 1,
+    setIndex
   );
   document.body.appendChild(a);
   a.click();

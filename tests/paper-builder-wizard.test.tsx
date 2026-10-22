@@ -1,0 +1,218 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+// Mock the server action
+vi.mock("@/app/(dashboard)/dashboard/papers/actions", () => ({
+  getLanguageQuestionCounts: vi.fn(async (languages: string[]) => {
+    let total = 0;
+    if (languages.includes("ENGLISH") && languages.includes("GUJARATI")) {
+      total = 65;
+    } else if (languages.includes("ENGLISH")) {
+      total = 140;
+    } else if (languages.includes("GUJARATI")) {
+      total = 95;
+    }
+    return {
+      englishCount: 140,
+      gujaratiCount: 95,
+      totalForSelected: total,
+    };
+  }),
+}));
+
+import { PaperBuilderWizard } from "@/app/(dashboard)/dashboard/papers/new/paper-builder-wizard";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement | null = null;
+let root: Root | null = null;
+
+async function render(node: ReactNode): Promise<HTMLElement> {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root!.render(node);
+  });
+  return container;
+}
+
+afterEach(async () => {
+  if (root) {
+    await act(async () => root!.unmount());
+  }
+  container?.remove();
+  root = null;
+  container = null;
+  document.body.innerHTML = "";
+});
+
+describe("PaperBuilderWizard - Step 1, Step 2 & Progress Header", () => {
+  it("renders on Step 1 initially with progress header and exam cards", async () => {
+    const el = await render(
+      <PaperBuilderWizard
+        initialCounts={{ englishCount: 140, gujaratiCount: 95, totalForSelected: 140 }}
+      />
+    );
+
+    // Progress header shows Step 1 and Step 2
+    expect(el.textContent).toContain("Exam Pattern");
+    expect(el.textContent).toContain("Language / Medium");
+
+    // Step 1 cards are present
+    expect(el.querySelector("#exam-card-jee-main")).not.toBeNull();
+  });
+
+  it("selects JEE-main, proceeds to Step 2, and displays English & Gujarati with question counts", async () => {
+    const el = await render(
+      <PaperBuilderWizard
+        initialCounts={{ englishCount: 140, gujaratiCount: 95, totalForSelected: 140 }}
+      />
+    );
+
+    // Click JEE-Mains
+    const jeeMainCard = el.querySelector("#exam-card-jee-main") as HTMLElement;
+    await act(async () => {
+      jeeMainCard.click();
+    });
+
+    // Click Proceed to Step 2
+    const proceedBtn = el.querySelector("#proceed-with-exam-btn") as HTMLElement;
+    expect(proceedBtn).not.toBeNull();
+    await act(async () => {
+      proceedBtn.click();
+    });
+
+    // Now in Step 2: Language Selection
+    expect(el.textContent).toContain("Select Question Paper Language");
+    expect(el.textContent).toContain("English");
+    expect(el.textContent).toContain("ગુજરાતી (Gujarati)");
+
+    // English count displayed below checkbox
+    const englishCountEl = el.querySelector("#english-available-count");
+    expect(englishCountEl).not.toBeNull();
+    expect(englishCountEl?.textContent).toContain("140 Questions");
+
+    // Gujarati count displayed below checkbox
+    const gujaratiCountEl = el.querySelector("#gujarati-available-count");
+    expect(gujaratiCountEl).not.toBeNull();
+    expect(gujaratiCountEl?.textContent).toContain("95 Questions");
+  });
+
+  it("preserves state when navigating between steps via header without resetting data", async () => {
+    const el = await render(
+      <PaperBuilderWizard
+        initialCounts={{ englishCount: 140, gujaratiCount: 95, totalForSelected: 140 }}
+      />
+    );
+
+    // 1. Select JEE-Mains
+    const jeeMainCard = el.querySelector("#exam-card-jee-main") as HTMLElement;
+    await act(async () => {
+      jeeMainCard.click();
+    });
+
+    // 2. Proceed to Step 2
+    const proceedBtn = el.querySelector("#proceed-with-exam-btn") as HTMLElement;
+    await act(async () => {
+      proceedBtn.click();
+    });
+
+    // 3. In Step 2: Check Gujarati as well (both languages selected)
+    const gujaratiCard = el.querySelector("#language-card-gujarati") as HTMLElement;
+    await act(async () => {
+      gujaratiCard.click();
+    });
+
+    // Verify both are selected and bilingual banner is displayed
+    expect(el.querySelector("#bilingual-summary-banner")).not.toBeNull();
+
+    // 4. Click Step 1 in Progress Header
+    const step1HeaderBtn = el.querySelectorAll("button[type='button']")[0] as HTMLElement;
+    await act(async () => {
+      step1HeaderBtn.click();
+    });
+
+    // Back in Step 1: JEE-Mains MUST still be selected!
+    expect(el.querySelector("#selected-exam-bar")?.textContent).toContain("Selected: JEE-Mains");
+
+    // 5. Click Step 2 in Progress Header
+    const step2HeaderBtn = el.querySelectorAll("button[type='button']")[1] as HTMLElement;
+    await act(async () => {
+      step2HeaderBtn.click();
+    });
+
+    // In Step 2: BOTH languages MUST still be selected (data NOT reset)!
+    expect(el.querySelector("#bilingual-summary-banner")).not.toBeNull();
+    const englishCardAfter = el.querySelector("#language-card-english");
+    const gujaratiCardAfter = el.querySelector("#language-card-gujarati");
+    expect(englishCardAfter?.className).toContain("border-primary");
+    expect(gujaratiCardAfter?.className).toContain("border-amber-500");
+  });
+
+  it("proceeds to Step 3, presents Manual, Random, and Expert options, and retains selection", async () => {
+    const el = await render(
+      <PaperBuilderWizard
+        initialCounts={{ englishCount: 140, gujaratiCount: 95, totalForSelected: 140 }}
+      />
+    );
+
+    // 1. Select JEE-Mains
+    await act(async () => {
+      (el.querySelector("#exam-card-jee-main") as HTMLElement).click();
+    });
+
+    // 2. Proceed to Step 2
+    await act(async () => {
+      (el.querySelector("#proceed-with-exam-btn") as HTMLElement).click();
+    });
+
+    // 3. Proceed to Step 3
+    const proceedStep3Btn = el.querySelector("#btn-proceed-step3") as HTMLElement;
+    expect(proceedStep3Btn).not.toBeNull();
+    await act(async () => {
+      proceedStep3Btn.click();
+    });
+
+    // Now in Step 3: Creation Mode
+    expect(el.textContent).toContain("How would you like to build your paper?");
+    expect(el.querySelector("#creation-mode-manual")).not.toBeNull();
+    expect(el.querySelector("#creation-mode-random")).not.toBeNull();
+    expect(el.querySelector("#creation-mode-expert")).not.toBeNull();
+
+    expect(el.textContent).toContain("Manual");
+    expect(el.textContent).toContain("Random");
+    expect(el.textContent).toContain("Expert");
+
+    // 4. Select "Random"
+    await act(async () => {
+      (el.querySelector("#creation-mode-random") as HTMLElement).click();
+    });
+
+    expect(el.querySelector("#selected-mode-bar")?.textContent).toContain("Creation Mode: Random");
+
+    // 5. Select "Expert"
+    await act(async () => {
+      (el.querySelector("#creation-mode-expert") as HTMLElement).click();
+    });
+
+    expect(el.querySelector("#selected-mode-bar")?.textContent).toContain("Creation Mode: Expert");
+
+    // 6. Navigate back to Step 2 via button
+    await act(async () => {
+      (el.querySelector("#btn-back-to-step2") as HTMLElement).click();
+    });
+
+    expect(el.textContent).toContain("Select Question Paper Language");
+
+    // 7. Click Step 3 in header - Expert mode MUST still be selected!
+    const step3HeaderBtn = el.querySelectorAll("button[type='button']")[2] as HTMLElement;
+    await act(async () => {
+      step3HeaderBtn.click();
+    });
+
+    expect(el.querySelector("#selected-mode-bar")?.textContent).toContain("Creation Mode: Expert");
+  });
+});

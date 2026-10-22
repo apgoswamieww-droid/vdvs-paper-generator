@@ -17,6 +17,55 @@ export type PageMargins = {
   left: number; // mm
 };
 
+export type VidyadhishTableHeaderState = {
+  schoolName: string;
+  examType: string;
+  session: string;
+  batch: string;
+  className: string;
+  testType: string;
+  medium: string;
+};
+
+export type CustomExamConfig = {
+  testType: string;
+  classLevelId?: string;
+  classLevelName?: string;
+  subjectIds: string[];
+  durationMinutes?: number;
+  totalMarks?: number;
+  marksPerQuestion?: number;
+  negativeMarks?: number;
+};
+
+export type PaperWizardState = {
+  examId?: "jee-main" | "jee-advanced" | "neet" | "gujcet" | "custom";
+  languages?: string[];
+  mode?: "manual" | "random" | "expert";
+  customExamConfig?: CustomExamConfig;
+  randomChapters?: string[];
+  randomTopics?: string[];
+  randomQuestionsCountMap?: Record<string, number>;
+  selectedQuestionsMap?: Record<string, string[]>;
+  setCount?: number;
+  headerStyle?: "vidyadhish" | "simple";
+  vidyadhishHeader?: VidyadhishTableHeaderState;
+  branding?: {
+    instituteName: string;
+    examSubtitle: string;
+    showStudentName: boolean;
+    showRollNo: boolean;
+    showBatch: boolean;
+    showDate: boolean;
+    showTime: boolean;
+    showTotalMarks: boolean;
+    examDate: string;
+    examDuration: string;
+  };
+  headerTemplateId?: string | null;
+  examInstructions?: string;
+};
+
 export type PageConfig = {
   size: PageSize;
   orientation: PageOrientation;
@@ -27,6 +76,18 @@ export type PageConfig = {
   answerKeyOnNewPage: boolean;
   /** Question layout: 1 = single column, 2 = two columns (PDF engine). */
   columns: PageColumns;
+  /** Framing: 1px solid rounded border on paper pages. */
+  showBorder?: boolean;
+  /** Inner content padding in px when border is enabled. */
+  contentPadding?: number;
+  /** Custom footer text on the bottom left opposite the page number. */
+  customFooter?: string;
+  /** Separator line below the header. */
+  headerSeparator?: boolean;
+  /** Separator line between exam sections. */
+  sectionSeparator?: boolean;
+  /** Persisted step history for edit mode */
+  wizardState?: PaperWizardState;
 };
 
 export const PAGE_SIZES: {
@@ -72,6 +133,11 @@ export const DEFAULT_PAGE_CONFIG: PageConfig = {
   showPageNumbers: true,
   answerKeyOnNewPage: false,
   columns: 1,
+  showBorder: true,
+  contentPadding: 12,
+  customFooter: "*** ALL THE BEST ***",
+  headerSeparator: true,
+  sectionSeparator: true,
 };
 
 function clamp(n: number, min: number, max: number): number {
@@ -101,6 +167,16 @@ export function normalizePageConfig(raw: unknown): PageConfig {
     o.orientation === "landscape" || o.orientation === "portrait" ? o.orientation : d.orientation;
   const columns = o.columns === 1 || o.columns === 2 ? (o.columns as PageColumns) : d.columns;
 
+  const showBorder = typeof o.showBorder === "boolean" ? o.showBorder : (d.showBorder ?? true);
+  const contentPadding = typeof o.contentPadding === "number" ? o.contentPadding : (d.contentPadding ?? 12);
+  const customFooter = typeof o.customFooter === "string" ? o.customFooter : (d.customFooter ?? "");
+  const headerSeparator = typeof o.headerSeparator === "boolean" ? o.headerSeparator : true;
+  const sectionSeparator = typeof o.sectionSeparator === "boolean" ? o.sectionSeparator : true;
+  const wizardState =
+    o.wizardState && typeof o.wizardState === "object"
+      ? (o.wizardState as PaperWizardState)
+      : undefined;
+
   return {
     size,
     orientation,
@@ -116,6 +192,12 @@ export function normalizePageConfig(raw: unknown): PageConfig {
     showPageNumbers: typeof o.showPageNumbers === "boolean" ? o.showPageNumbers : d.showPageNumbers,
     answerKeyOnNewPage:
       typeof o.answerKeyOnNewPage === "boolean" ? o.answerKeyOnNewPage : d.answerKeyOnNewPage,
+    showBorder,
+    contentPadding,
+    customFooter,
+    headerSeparator,
+    sectionSeparator,
+    ...(wizardState ? { wizardState } : {}),
   };
 }
 
@@ -149,18 +231,52 @@ export const MM_TO_PT = 72 / 25.4;
  * `.page` wrapper carries no padding of its own — only the content width.
  */
 export function pageSetupCss(config: PageConfig): string {
-  const { widthMm } = pageDimensions(config);
+  const headerSepRule =
+    config.headerSeparator === false
+      ? `.divider, .paper-header-divider { display: none !important; }`
+      : `.divider { border: none; border-top: 1px solid #1a1a1a; margin: 10px 0; }`;
+
+  const sectionSepRule =
+    config.sectionSeparator === false
+      ? `.section-header { border-bottom: none !important; }`
+      : `.section-header { border-bottom: 1px solid #1a1a1a; }`;
+
   return `
     body {
       font-size: ${(BASE_FONT_PT * config.fontScale).toFixed(2)}pt;
       line-height: ${config.lineHeight.toFixed(2)};
     }
 
+    ${
+      config.showBorder
+        ? `
+    /* Repeating 4-sided page border on EVERY printed page without getting cut off */
+    .page-border {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      border: 1.5px solid #1a1a1a;
+      border-radius: 6px;
+      pointer-events: none;
+      box-sizing: border-box;
+      z-index: 9999;
+    }
+    `
+        : ""
+    }
+
     .page {
-      padding: 0;
-      max-width: ${widthMm.toFixed(2)}mm;
+      width: 100%;
+      max-width: 100%;
+      padding: ${config.showBorder ? `${config.contentPadding ?? 12}px` : "0"};
       margin: 0 auto;
       position: relative;
+      box-sizing: border-box;
     }
+
+    ${headerSepRule}
+    ${sectionSepRule}
   `;
 }

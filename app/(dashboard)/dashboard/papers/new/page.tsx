@@ -1,84 +1,72 @@
 import type { Metadata } from "next";
-import { getTaxonomyTree } from "../../questions/actions";
-import { listHeaderTemplates } from "../actions";
-import prisma from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
-import {
-  EMPTY_HEADER,
-  defaultHeaderFromSchool,
-  isCanvasHeader,
-  normalizeCanvasLayout,
-  normalizeHeaderConfig,
-} from "@/lib/paper-header";
-import { PaperBuilderClient } from "./paper-builder-client";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ArrowLeft, FileText } from "lucide-react";
+import { PaperBuilderWizard } from "./paper-builder-wizard";
+import { getLanguageQuestionCounts } from "../actions";
 
 export const metadata: Metadata = {
   title: "Create Paper",
-  description: "Build a new exam paper manually or via blueprint.",
+  description: "Create and configure a new exam paper.",
 };
 
-export default async function NewPaperPage() {
-  const [taxonomy, templates] = await Promise.all([
-    getTaxonomyTree(),
-    listHeaderTemplates(),
-  ]);
-  const { schoolId } = await requireSession();
-  const school = await prisma.school.findUnique({
-    where: { id: schoolId },
-    select: {
-      defaultInstructions: true,
-      watermarkText: true,
-      name: true,
-      logoUrl: true,
-      address: true,
-      phone: true,
-      board: true,
-      academicYear: true,
-      headerConfig: true,
-    },
-  });
+interface PageProps {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
 
-  const profile = {
-    name: school?.name ?? "",
-    logoUrl: school?.logoUrl ?? null,
-    address: school?.address ?? null,
-    phone: school?.phone ?? null,
-    board: school?.board ?? null,
-    academicYear: school?.academicYear ?? null,
+export default async function CreatePaperPage({ searchParams }: PageProps) {
+  const sp = searchParams ? await searchParams : {};
+  const editId =
+    typeof sp?.edit === "string"
+      ? sp.edit
+      : typeof sp?.paperId === "string"
+      ? sp.paperId
+      : null;
+
+  if (editId) {
+    redirect(`/dashboard/papers/${editId}/edit`);
+  }
+
+  let initialCounts = {
+    englishCount: 0,
+    gujaratiCount: 0,
+    totalForSelected: 0,
   };
 
-  // Seed new papers from the school's reusable header design when present,
-  // otherwise from the school profile, otherwise empty.
-  let defaultHeader: ReturnType<typeof defaultHeaderFromSchool> = EMPTY_HEADER;
-  if (school?.headerConfig) {
-    if (isCanvasHeader(school.headerConfig)) {
-      const canvas = normalizeCanvasLayout(school.headerConfig as { canvas?: unknown });
-      defaultHeader = { rows: [], canvas };
-    } else {
-      defaultHeader = normalizeHeaderConfig(school.headerConfig);
-    }
-  } else if (school) {
-    defaultHeader = defaultHeaderFromSchool(profile);
+  try {
+    initialCounts = await getLanguageQuestionCounts(["ENGLISH"]);
+  } catch (err) {
+    console.error("Could not load initial language question counts:", err);
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-[Rasa] text-2xl font-bold text-foreground">Create New Paper</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Choose between Manual selection or Blueprint auto-generation.
-        </p>
+      {/* Top Navigation & Breadcrumb */}
+      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+        <Link
+          href="/dashboard/papers"
+          className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Papers</span>
+        </Link>
       </div>
-      <PaperBuilderClient
-        taxonomy={taxonomy}
-        templates={templates}
-        paperDefaults={{
-          ...profile,
-          defaultInstructions: school?.defaultInstructions ?? "",
-          watermarkText: school?.watermarkText ?? "",
-          defaultHeader,
-        }}
-      />
+
+      {/* Page Title Header */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-5">
+        <div>
+          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+            <FileText className="h-7 w-7 text-primary" />
+            Create New Paper
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Configure exam details, select medium, and build your customized question paper.
+          </p>
+        </div>
+      </div>
+
+      {/* Multi-step Paper Builder Wizard */}
+      <PaperBuilderWizard initialCounts={initialCounts} />
     </div>
   );
 }

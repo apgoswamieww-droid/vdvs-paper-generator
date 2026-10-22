@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import prisma from "@/lib/prisma";
 import { resolveAdminScope } from "../scope";
 import { normalizeStoredHeaderConfig } from "@/lib/paper-header";
-import { listHeaderTemplates } from "../../papers/actions";
+import { listHeaderTemplates } from "./actions";
 import { PaperHeaderClient } from "./paper-header-client";
 
 export const metadata: Metadata = {

@@ -38,9 +38,18 @@ type Props = {
 export function HeaderRenderer({ config, context, logoUrl, className }: Props) {
   if (isCanvasHeader(config)) {
     const layout = normalizeCanvasLayout(config.canvas);
+    if (layout.blocks.length === 1 && layout.blocks[0].kind === "vidyadhishTable") {
+      const block = layout.blocks[0];
+      if (!block.visible) return null;
+      return (
+        <div className={cn("w-full mb-3", className)}>
+          <BlockVidyadhishTable block={block} context={context} />
+        </div>
+      );
+    }
     return (
       <div className={className}>
-        <div className="relative w-full" style={{ height: layout.height, breakInside: "avoid" }}>
+        <div className="relative w-full" style={{ minHeight: layout.height, breakInside: "avoid" }}>
           {layout.blocks
             .filter((b) => b.visible)
             .map((block) => (
@@ -367,41 +376,56 @@ function BlockVidyadhishTable({
   block: HeaderVidyadhishTableBlock;
   context: HeaderTokenContext;
 }) {
+  const schoolName = resolveHeaderTokens(block.schoolName, context);
+  const examType = resolveHeaderTokens(block.examType, context);
+  const session = resolveHeaderTokens(block.session, context);
+  const batch = resolveHeaderTokens(block.batch, context);
+  const className = resolveHeaderTokens(context.className || "B1, B2", context);
+  const testType = resolveHeaderTokens(block.testType, context);
+  const medium = resolveHeaderTokens(block.medium, context);
+  const duration = resolveHeaderTokens(context.duration || "3 hrs.", context);
+  const totalMarks = resolveHeaderTokens(context.totalMarks, context);
+  const date = resolveHeaderTokens(context.date, context);
+
   return (
-    <table className="w-full border-collapse border-2 border-black text-center font-sans font-bold leading-tight text-black">
+    <table className="w-full border-collapse border-2 border-black text-center font-sans font-bold leading-tight text-black box-border">
       <tbody>
         <tr>
-          <td className="w-[20%] border border-black p-1 text-[10px]">
-            Time: {context.duration || "3 hrs."}
+          <td className="w-[22%] border border-black p-1 text-[11px]">
+            Time: {duration}
           </td>
-          <td className="w-[60%] border border-black p-1 font-serif text-[18px] uppercase tracking-wide text-[#4a154b]">
-            {block.schoolName}
+          <td className="w-[56%] border border-black p-1 font-serif text-[19px] font-black uppercase tracking-wide text-[#3d1443]">
+            {schoolName}
           </td>
-          <td className="w-[20%] border border-black p-1 text-[10px]">{block.examType}</td>
+          <td className="w-[22%] border border-black p-1 text-[12px] font-bold">{examType}</td>
         </tr>
         <tr>
-          <td className="border border-black bg-black p-1 text-[10px] text-white">
-            Max. Marks : {context.totalMarks}
+          <td className="border border-black bg-black p-1 text-[11px] text-white">
+            Max. Marks : {totalMarks}
           </td>
-          <td className="border border-black p-1 text-[14px]">{block.session}</td>
-          <td className="border border-black bg-black p-1 text-[10px] text-white">
-            {context.date}
-          </td>
-        </tr>
-        <tr>
-          <td className="border border-black bg-gray-300 p-1 text-[10px] text-black">
-            BATCH : {block.batch}
-          </td>
-          <td className="border border-black bg-black p-1 text-[10px] text-white">
-            CLASS : {context.className || "B1, B2"}
-          </td>
-          <td className="border border-black bg-gray-300 p-1 text-[10px] text-black">
-            TEST TYPE : {block.testType}
+          <td className="border border-black p-1 text-[14px] font-bold">{session}</td>
+          <td className="border border-black bg-black p-1 text-[11px] text-white">
+            {date}
           </td>
         </tr>
         <tr>
-          <td colSpan={3} className="border border-black p-1.5 text-[16px]">
-            {block.medium}
+          <td colSpan={3} className="border border-black bg-white p-1.5">
+            <div className="flex items-center justify-between px-2">
+              <span className="border border-black bg-[#a8a8a8] px-3.5 py-0.5 text-[11px] font-bold text-black tracking-wide">
+                BATCH : {batch}
+              </span>
+              <span className="border border-black bg-black px-4 py-0.5 text-[11px] font-bold text-white tracking-wide">
+                CLASS : {className}
+              </span>
+              <span className="border border-black bg-[#a8a8a8] px-3.5 py-0.5 text-[11px] font-bold text-black tracking-wide">
+                TEST TYPE : {testType}
+              </span>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td colSpan={3} className="border border-black p-1.5 text-[18px] font-black tracking-wider uppercase">
+            {medium}
           </td>
         </tr>
       </tbody>

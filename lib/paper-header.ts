@@ -156,6 +156,7 @@ export type HeaderVidyadhishTableBlock = HeaderBlockBase & {
   examType: string;
   session: string;
   batch: string;
+  className?: string;
   testType: string;
   medium: string;
 };
@@ -1253,10 +1254,13 @@ export function headerMetaGridHTML(cells: HeaderMetaCell[], color: string): stri
   );
 }
 
-function headerBlockToHTML(block: HeaderBlock, ctx: HeaderTokenContext, logoUrl: string | null): string {
-  const base = `position:absolute;display:flex;flex-direction:column;box-sizing:border-box;` +
-    `left:${block.x}%;top:${block.y}%;width:${block.w}%;` +
-    `text-align:${headerTextAlignCss(block.align)};align-items:${headerAlignItemsCss(block.align)};`;
+function headerBlockToHTML(block: HeaderBlock, ctx: HeaderTokenContext, logoUrl: string | null, inFlow = false): string {
+  const base = inFlow
+    ? `position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:100%;` +
+      `text-align:${headerTextAlignCss(block.align)};align-items:${headerAlignItemsCss(block.align)};`
+    : `position:absolute;display:flex;flex-direction:column;box-sizing:border-box;` +
+      `left:${block.x}%;top:${block.y}%;width:${block.w}%;` +
+      `text-align:${headerTextAlignCss(block.align)};align-items:${headerAlignItemsCss(block.align)};`;
 
   if (block.kind === "branding") {
     const logo = logoUrl
@@ -1283,32 +1287,48 @@ function headerBlockToHTML(block: HeaderBlock, ctx: HeaderTokenContext, logoUrl:
   }
 
   if (block.kind === "vidyadhishTable") {
-    const tableStyle = `width:100%;border-collapse:collapse;border:2px solid #000;font-family:Arial,sans-serif;font-weight:bold;text-align:center;`;
-    const tdStyle = `border:1px solid #000;padding:4px;vertical-align:middle;`;
-    const tdDark = `border:1px solid #000;padding:4px;background-color:#000;color:#fff;vertical-align:middle;`;
-    const tdGrey = `border:1px solid #000;padding:4px;background-color:#ccc;color:#000;vertical-align:middle;`;
-    
-    const schoolNameStyle = `color:#4a154b;font-size:18pt;text-transform:uppercase;font-family:'Times New Roman',Times,serif;line-height:1;`; // Deep purple/red
+    const tableStyle = `width:100%;border-collapse:collapse;border:2px solid #000;font-family:Arial,sans-serif;font-weight:bold;text-align:center;box-sizing:border-box;`;
+    const tdStyle = `border:1.5px solid #000;padding:4px 6px;vertical-align:middle;text-align:center;`;
+    const tdDark = `border:1.5px solid #000;padding:4px 6px;background-color:#000;color:#fff;vertical-align:middle;text-align:center;font-weight:bold;`;
+
+    const schoolName = resolveHeaderTokens(block.schoolName, ctx);
+    const examType = resolveHeaderTokens(block.examType, ctx);
+    const session = resolveHeaderTokens(block.session, ctx);
+    const batch = resolveHeaderTokens(block.batch, ctx);
+    const className = resolveHeaderTokens(block.className || ctx.className || "B1, B2", ctx);
+    const testType = resolveHeaderTokens(block.testType, ctx);
+    const medium = resolveHeaderTokens(block.medium, ctx);
+    const duration = resolveHeaderTokens(ctx.duration || "3 hrs.", ctx);
+    const totalMarks = resolveHeaderTokens(ctx.totalMarks, ctx);
+    const date = resolveHeaderTokens(ctx.date, ctx);
+
+    const schoolNameStyle = `color:#3d1443;font-size:19pt;font-weight:900;text-transform:uppercase;font-family:'Times New Roman',Times,serif;line-height:1.1;letter-spacing:1px;`;
+    const badgeStyleGrey = `display:inline-block;background-color:#a8a8a8;color:#000;border:1.5px solid #000;padding:2px 14px;font-size:10.5pt;font-weight:bold;letter-spacing:0.5px;`;
+    const badgeStyleDark = `display:inline-block;background-color:#000;color:#fff;border:1.5px solid #000;padding:2px 22px;font-size:10.5pt;font-weight:bold;letter-spacing:0.5px;`;
 
     return `<div style="${base}">
-      <table style="${tableStyle}">
+      <table class="vidyadhish-header-table" style="${tableStyle}">
         <tr>
-          <td style="${tdStyle}width:20%;font-size:10pt;">Time: ${escapeHTML(ctx.duration || "3 hrs.")}</td>
-          <td style="${tdStyle}width:60%;${schoolNameStyle}">${escapeHTML(block.schoolName)}</td>
-          <td style="${tdStyle}width:20%;font-size:10pt;">${escapeHTML(block.examType)}</td>
+          <td style="${tdStyle}width:22%;font-size:11pt;">Time: ${escapeHTML(duration)}</td>
+          <td style="${tdStyle}width:56%;${schoolNameStyle}">${escapeHTML(schoolName)}</td>
+          <td style="${tdStyle}width:22%;font-size:12pt;font-weight:bold;">${escapeHTML(examType)}</td>
         </tr>
         <tr>
-          <td style="${tdDark}font-size:10pt;">Max. Marks : ${escapeHTML(ctx.totalMarks)}</td>
-          <td style="${tdStyle}font-size:14pt;">${escapeHTML(block.session)}</td>
-          <td style="${tdDark}font-size:10pt;">${escapeHTML(ctx.date)}</td>
+          <td style="${tdDark}font-size:11pt;">Max. Marks : ${escapeHTML(totalMarks)}</td>
+          <td style="${tdStyle}font-size:14pt;font-weight:bold;">${escapeHTML(session)}</td>
+          <td style="${tdDark}font-size:11pt;">${escapeHTML(date)}</td>
         </tr>
         <tr>
-          <td style="${tdGrey}font-size:10pt;">BATCH : ${escapeHTML(block.batch)}</td>
-          <td style="${tdDark}font-size:10pt;">CLASS : ${escapeHTML(ctx.className || "B1, B2")}</td>
-          <td style="${tdGrey}font-size:10pt;">TEST TYPE : ${escapeHTML(block.testType)}</td>
+          <td colspan="3" style="border:1.5px solid #000;padding:5px 12px;background:#fff;vertical-align:middle;">
+            <div style="display:flex;justify-content:space-between;align-items:center;width:100%;box-sizing:border-box;">
+              <span style="${badgeStyleGrey}">BATCH : ${escapeHTML(batch)}</span>
+              <span style="${badgeStyleDark}">CLASS : ${escapeHTML(className)}</span>
+              <span style="${badgeStyleGrey}">TEST TYPE : ${escapeHTML(testType)}</span>
+            </div>
+          </td>
         </tr>
         <tr>
-          <td colspan="3" style="${tdStyle}font-size:16pt;padding:6px;">${escapeHTML(block.medium)}</td>
+          <td colspan="3" style="border:1.5px solid #000;padding:6px;font-size:18pt;font-weight:900;letter-spacing:1.5px;color:#000;text-align:center;text-transform:uppercase;">${escapeHTML(medium)}</td>
         </tr>
       </table>
     </div>`;
@@ -1325,14 +1345,60 @@ function headerBlockToHTML(block: HeaderBlock, ctx: HeaderTokenContext, logoUrl:
  * space in print — nothing overlaps the question title below.
  */
 export function headerCanvasToHTML(layout: HeaderCanvasLayout, ctx: HeaderTokenContext, logoUrl: string | null): string {
+  // If the canvas layout has only one block and it's a vidyadhishTable, render in normal flow
+  if (layout.blocks.length === 1 && layout.blocks[0].kind === "vidyadhishTable") {
+    const block = layout.blocks[0];
+    if (!block.visible) return "";
+    return `<div style="width:100%;margin:0 0 12px;page-break-inside:avoid;">${headerBlockToHTML(block, ctx, logoUrl, true)}</div>`;
+  }
+
   const h = Math.round(layout.height);
   const blocks = layout.blocks
     .filter((b) => b.visible)
     .map((b) => headerBlockToHTML(b, ctx, logoUrl))
     .join("");
   return (
-    `<div style="position:relative;width:100%;height:${h}px;margin:0 0 12px;page-break-inside:avoid;">` +
+    `<div style="position:relative;width:100%;min-height:${h}px;margin:0 0 12px;page-break-inside:avoid;">` +
     blocks +
     `</div>`
   );
+}
+
+/**
+ * Builds a structured canvas HeaderConfig representing the official Vidyadhish Grid Table.
+ */
+export function buildVidyadhishHeaderConfig(header: {
+  schoolName?: string;
+  examType?: string;
+  session?: string;
+  batch?: string;
+  className?: string;
+  testType?: string;
+  medium?: string;
+}): HeaderConfig {
+  return {
+    rows: [],
+    canvas: {
+      version: 2,
+      height: 180,
+      blocks: [
+        {
+          id: "vidyadhish-grid-table-block",
+          kind: "vidyadhishTable",
+          x: 0,
+          y: 0,
+          w: 100,
+          h: 180,
+          visible: true,
+          schoolName: header.schoolName || "VIDYADHISH VIDYASANKUL",
+          examType: header.examType || "NEET",
+          session: header.session || "(Academic Session : 2026 - 2027)",
+          batch: header.batch || "RAGHAV",
+          className: header.className || "B1, B2",
+          testType: header.testType || "MINOR-6",
+          medium: header.medium || "ENGLISH MEDIUM",
+        },
+      ],
+    },
+  };
 }

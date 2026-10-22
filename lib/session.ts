@@ -13,6 +13,9 @@ type AuthSessionUser = {
   image?: string | null;
   role?: UserRole | null;
   schoolId?: string | null;
+  schoolRoleId?: string | null;
+  roleName?: string | null;
+  permissions?: string[] | null;
 };
 
 /**
@@ -31,6 +34,9 @@ export async function getSession(): Promise<SessionUser | null> {
     role: user.role ?? "TEACHER",
     avatarUrl: user.image ?? null,
     schoolId: user.schoolId ?? "",
+    schoolRoleId: user.schoolRoleId ?? null,
+    roleName: user.roleName ?? null,
+    permissions: Array.isArray(user.permissions) ? user.permissions : [],
   } as SessionUser;
 }
 

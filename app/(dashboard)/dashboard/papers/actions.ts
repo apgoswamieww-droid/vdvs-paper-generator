@@ -9,10 +9,17 @@ import { revalidatePath } from "next/cache";
 import { Prisma, type DifficultyLevel } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
-import { normalizeStoredHeaderConfig, type HeaderConfig } from "@/lib/paper-header";
+import { normalizeStoredHeaderConfig, buildVidyadhishHeaderConfig, type HeaderConfig } from "@/lib/paper-header";
 import { teacherSubjectIds } from "@/lib/question-scope";
-import { normalizePageConfig, type PageConfig } from "@/lib/paper-page";
+import {
+  normalizePageConfig,
+  type CustomExamConfig,
+  type PageConfig,
+  type PaperWizardState,
+  type VidyadhishTableHeaderState,
+} from "@/lib/paper-page";
 import { normalizeSetCount } from "@/lib/paper-sets";
+import { parseMcqOptions } from "@/lib/question-options";
 import {
   createManualPaperSchema,
   createBlueprintPaperSchema,
@@ -25,6 +32,478 @@ const PAPER_PATHS = ["/dashboard/papers", "/dashboard"];
 
 function revalidatePapers() {
   for (const p of PAPER_PATHS) revalidatePath(p);
+}
+
+// ------------------------------------------------------------
+//  Language question counts
+// ------------------------------------------------------------
+
+export type LanguageQuestionCountsDTO = {
+  englishCount: number;
+  gujaratiCount: number;
+  totalForSelected: number;
+};
+
+export async function getLanguageQuestionCounts(
+  languages: string[],
+  customExamConfig?: CustomExamConfig
+): Promise<LanguageQuestionCountsDTO> {
+  const session = await requireSession();
+
+  let teacherSubjectFilter: Prisma.QuestionWhereInput = {};
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    teacherSubjectFilter = { subjectId: { in: mySubjects } };
+  }
+
+  // If custom exam with specific subjects is selected, narrow the count to those subjects
+  let customSubjectFilter: Prisma.QuestionWhereInput = {};
+  if (customExamConfig?.subjectIds && customExamConfig.subjectIds.length > 0) {
+    customSubjectFilter = { subjectId: { in: customExamConfig.subjectIds } };
+  }
+
+  const baseWhere: Prisma.QuestionWhereInput = {
+    schoolId: session.schoolId,
+    status: "APPROVED",
+    isActive: true,
+    ...teacherSubjectFilter,
+    ...customSubjectFilter,
+  };
+
+  const [englishCount, gujaratiCount, bilingualCount] = await Promise.all([
+    prisma.question.count({
+      where: { ...baseWhere, medium: "ENGLISH" },
+    }),
+    prisma.question.count({
+      where: { ...baseWhere, medium: "GUJARATI" },
+    }),
+    prisma.question.count({
+      where: {
+        ...baseWhere,
+        translationGroupId: { not: null },
+      },
+    }),
+  ]);
+
+  let totalForSelected = 0;
+  const hasEnglish = languages.includes("ENGLISH");
+  const hasGujarati = languages.includes("GUJARATI");
+
+  if (hasEnglish && hasGujarati) {
+    totalForSelected = bilingualCount;
+  } else if (hasEnglish) {
+    totalForSelected = englishCount;
+  } else if (hasGujarati) {
+    totalForSelected = gujaratiCount;
+  }
+
+  return {
+    englishCount,
+    gujaratiCount,
+    totalForSelected,
+  };
+}
+
+// ------------------------------------------------------------
+//  Custom Exam: Available Classes & Subjects for Tenant
+// ------------------------------------------------------------
+
+export type SchoolSubjectItemDTO = {
+  id: string;
+  name: string;
+  code: string;
+  medium: string;
+  chaptersCount: number;
+  questionsCount: number;
+};
+
+export type SchoolClassAndSubjectsDTO = {
+  id: string; // classLevelId
+  name: string; // classLevelName
+  order: number;
+  subjects: SchoolSubjectItemDTO[];
+};
+
+export async function getSchoolClassesAndSubjects(): Promise<SchoolClassAndSubjectsDTO[]> {
+  const session = await requireSession();
+
+  let teacherSubjectFilter: Prisma.SubjectWhereInput = {};
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    teacherSubjectFilter = { id: { in: mySubjects } };
+  }
+
+  const classLevels = await prisma.classLevel.findMany({
+    where: { schoolId: session.schoolId },
+    orderBy: { order: "asc" },
+    include: {
+      subjects: {
+        where: {
+          ...teacherSubjectFilter,
+        },
+        orderBy: { name: "asc" },
+        include: {
+          _count: {
+            select: {
+              chapters: true,
+              questions: { where: { status: "APPROVED", isActive: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return classLevels
+    .filter((cl) => cl.subjects.length > 0)
+    .map((cl) => ({
+      id: cl.id,
+      name: cl.name,
+      order: cl.order,
+      subjects: cl.subjects.map((s) => ({
+        id: s.id,
+        name: s.name,
+        code: s.code,
+        medium: s.medium,
+        chaptersCount: s._count.chapters,
+        questionsCount: s._count.questions,
+      })),
+    }));
+}
+
+// ------------------------------------------------------------
+//  Step 4: Subject, Chapter, Topic & Questions for Manual Mode
+// ------------------------------------------------------------
+
+export type SubjectChapterTopicDTO = {
+  id: string;
+  name: string;
+  order: number;
+  questionCount: number;
+};
+
+export type SubjectChapterDTO = {
+  id: string;
+  name: string;
+  order: number;
+  questionCount: number;
+  topics: SubjectChapterTopicDTO[];
+};
+
+export type SubjectStandardDTO = {
+  classLevelId: string;
+  classLevelName: string;
+  subjectId: string;
+  subjectName: string;
+  chapters: SubjectChapterDTO[];
+};
+
+export type ExamSubjectTaxonomyDTO = {
+  code: string;
+  title: string;
+  englishName: string;
+  marksPerQuestion: number;
+  standards: SubjectStandardDTO[];
+};
+
+export type QuestionCardDTO = {
+  id: string;
+  code: string;
+  questionText: string;
+  questionType: string;
+  difficulty: string;
+  marks: number;
+  options: unknown;
+  answerKey: string | null;
+  explanation: string | null;
+  chapterId: string | null;
+  topicId: string | null;
+  chapterName: string | null;
+  topicName: string | null;
+};
+
+export async function getExamSubjectTaxonomy(params: {
+  examId?: string;
+  languages: string[];
+  customExamConfig?: CustomExamConfig;
+}): Promise<ExamSubjectTaxonomyDTO[]> {
+  const session = await requireSession();
+  const examId = params.examId ?? "jee-main";
+  const isGujarati = params.languages.includes("GUJARATI");
+  const preferredMedium: "GUJARATI" | "ENGLISH" = isGujarati ? "GUJARATI" : "ENGLISH";
+
+  let teacherSubjectFilter: Prisma.SubjectWhereInput = {};
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    teacherSubjectFilter = { id: { in: mySubjects } };
+  }
+
+  // -------------------------------------------------------------------------
+  // Custom Exam Pattern: Dynamic subjects and classes configured by teacher
+  // -------------------------------------------------------------------------
+  if (examId === "custom") {
+    const customConfig = params.customExamConfig;
+    const marksPerQ =
+      customConfig?.marksPerQuestion && customConfig.marksPerQuestion > 0
+        ? customConfig.marksPerQuestion
+        : 1;
+
+    let subjectFilter: Prisma.SubjectWhereInput = {
+      schoolId: session.schoolId,
+      ...teacherSubjectFilter,
+    };
+
+    if (customConfig?.subjectIds && customConfig.subjectIds.length > 0) {
+      subjectFilter = {
+        ...subjectFilter,
+        id: { in: customConfig.subjectIds },
+      };
+    }
+
+    if (customConfig?.classLevelId) {
+      subjectFilter = {
+        ...subjectFilter,
+        classLevelId: customConfig.classLevelId,
+      };
+    }
+
+    const matchingSubjects = await prisma.subject.findMany({
+      where: subjectFilter,
+      include: {
+        classLevel: true,
+        chapters: {
+          orderBy: { order: "asc" },
+          include: {
+            _count: { select: { questions: { where: { status: "APPROVED", isActive: true } } } },
+            topics: {
+              orderBy: { order: "asc" },
+              include: {
+                _count: { select: { questions: { where: { status: "APPROVED", isActive: true } } } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ classLevel: { order: "asc" } }, { name: "asc" }],
+    });
+
+    const groupsMap = new Map<
+      string,
+      {
+        code: string;
+        title: string;
+        englishName: string;
+        marksPerQuestion: number;
+        standards: SubjectStandardDTO[];
+      }
+    >();
+
+    for (const subj of matchingSubjects) {
+      const codeKey = (subj.code || subj.name.toUpperCase().replace(/\s+/g, "_")).toUpperCase();
+      if (!groupsMap.has(codeKey)) {
+        groupsMap.set(codeKey, {
+          code: codeKey,
+          title: subj.name,
+          englishName: subj.name,
+          marksPerQuestion: marksPerQ,
+          standards: [],
+        });
+      }
+
+      const grp = groupsMap.get(codeKey)!;
+      const clId = subj.classLevelId;
+      const clName = subj.classLevel?.name || "Class";
+
+      let std = grp.standards.find((s) => s.classLevelId === clId);
+      if (!std) {
+        std = {
+          classLevelId: clId,
+          classLevelName: clName,
+          subjectId: subj.id,
+          subjectName: subj.name,
+          chapters: [],
+        };
+        grp.standards.push(std);
+      }
+
+      for (const ch of subj.chapters) {
+        if (!std.chapters.some((c) => c.name.toLowerCase() === ch.name.toLowerCase())) {
+          std.chapters.push({
+            id: ch.id,
+            name: ch.name,
+            order: ch.order,
+            questionCount: ch._count.questions,
+            topics: ch.topics.map((t) => ({
+              id: t.id,
+              name: t.name,
+              order: t.order,
+              questionCount: t._count.questions,
+            })),
+          });
+        }
+      }
+    }
+
+    return Array.from(groupsMap.values()).map((g) => ({
+      ...g,
+      standards: g.standards.filter((s) => s.chapters.length > 0),
+    }));
+  }
+
+  // -------------------------------------------------------------------------
+  // Pre-defined Competitive Entrance Exams (JEE, NEET, GUJCET)
+  // -------------------------------------------------------------------------
+  let subjectDefs: { code: string; englishName: string; gujaratiName: string; marks: number }[] = [];
+
+  if (examId === "neet") {
+    subjectDefs = [
+      { code: "PHYSICS", englishName: "Physics", gujaratiName: "ભૌતિક વિજ્ઞાન", marks: 4 },
+      { code: "CHEMISTRY", englishName: "Chemistry", gujaratiName: "રસાયણ વિજ્ઞાન", marks: 4 },
+      { code: "BIOLOGY", englishName: "Biology", gujaratiName: "જીવવિજ્ઞાન", marks: 4 },
+    ];
+  } else if (examId === "gujcet") {
+    subjectDefs = [
+      { code: "PHYSICS", englishName: "Physics", gujaratiName: "ભૌતિક વિજ્ઞાન", marks: 1 },
+      { code: "CHEMISTRY", englishName: "Chemistry", gujaratiName: "રસાયણ વિજ્ઞાન", marks: 1 },
+      { code: "MATHEMATICS", englishName: "Mathematics", gujaratiName: "ગણિત", marks: 1 },
+    ];
+  } else {
+    // Default to JEE-Mains / JEE-Advanced (Physics, Chemistry, Mathematics with 4 marks each)
+    subjectDefs = [
+      { code: "PHYSICS", englishName: "Physics", gujaratiName: "ભૌતિક વિજ્ઞાન", marks: 4 },
+      { code: "CHEMISTRY", englishName: "Chemistry", gujaratiName: "રસાયણ વિજ્ઞાન", marks: 4 },
+      { code: "MATHEMATICS", englishName: "Mathematics", gujaratiName: "ગણિત", marks: 4 },
+    ];
+  }
+
+  const subjectCodes = subjectDefs.map((s) => s.code);
+
+  // Fetch ClassLevels (Std 11, Std 12 preferred) with matching subjects
+  const classLevels = await prisma.classLevel.findMany({
+    where: { schoolId: session.schoolId },
+    orderBy: { order: "asc" },
+    include: {
+      subjects: {
+        where: {
+          code: { in: subjectCodes },
+          medium: preferredMedium,
+          ...teacherSubjectFilter,
+        },
+        include: {
+          chapters: {
+            orderBy: { order: "asc" },
+            include: {
+              _count: { select: { questions: { where: { status: "APPROVED", isActive: true } } } },
+              topics: {
+                orderBy: { order: "asc" },
+                include: {
+                  _count: { select: { questions: { where: { status: "APPROVED", isActive: true } } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return subjectDefs.map((def) => {
+    const title = isGujarati
+      ? `${def.gujaratiName} (${def.englishName})`
+      : def.englishName;
+
+    const standards: SubjectStandardDTO[] = [];
+
+    for (const cl of classLevels) {
+      const matchSubject = cl.subjects.find((s) => s.code === def.code);
+      if (matchSubject && matchSubject.chapters.length > 0) {
+        standards.push({
+          classLevelId: cl.id,
+          classLevelName: cl.name,
+          subjectId: matchSubject.id,
+          subjectName: matchSubject.name,
+          chapters: matchSubject.chapters.map((ch) => ({
+            id: ch.id,
+            name: ch.name,
+            order: ch.order,
+            questionCount: ch._count.questions,
+            topics: ch.topics.map((t) => ({
+              id: t.id,
+              name: t.name,
+              order: t.order,
+              questionCount: t._count.questions,
+            })),
+          })),
+        });
+      }
+    }
+
+    return {
+      code: def.code,
+      title,
+      englishName: def.englishName,
+      marksPerQuestion: def.marks,
+      standards,
+    };
+  });
+}
+
+export async function getChapterQuestionsAction(params: {
+  chapterId: string;
+  topicId?: string;
+  medium?: string;
+}): Promise<QuestionCardDTO[]> {
+  const session = await requireSession();
+
+  let teacherSubjectFilter: Prisma.QuestionWhereInput = {};
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    teacherSubjectFilter = { subjectId: { in: mySubjects } };
+  }
+
+  const rows = await prisma.question.findMany({
+    where: {
+      schoolId: session.schoolId,
+      chapterId: params.chapterId,
+      status: "APPROVED",
+      isActive: true,
+      ...(params.topicId ? { topicId: params.topicId } : {}),
+      ...(params.medium ? { medium: params.medium as any } : {}),
+      ...teacherSubjectFilter,
+    },
+    select: {
+      id: true,
+      code: true,
+      questionText: true,
+      questionType: true,
+      difficulty: true,
+      marks: true,
+      options: true,
+      answerKey: true,
+      explanation: true,
+      chapterId: true,
+      topicId: true,
+      chapter: { select: { name: true } },
+      topic: { select: { name: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+  return rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    questionText: r.questionText,
+    questionType: r.questionType,
+    difficulty: r.difficulty,
+    marks: r.marks,
+    options: r.options,
+    answerKey: r.answerKey,
+    explanation: r.explanation,
+    chapterId: r.chapterId,
+    topicId: r.topicId,
+    chapterName: r.chapter?.name ?? null,
+    topicName: r.topic?.name ?? null,
+  }));
 }
 
 // ------------------------------------------------------------
@@ -1065,3 +1544,961 @@ function formatQuestionType(type: string): string {
 function chapterNameFallback(rule: { chapterName?: string; chapterId: string }): string {
   return rule.chapterName || rule.chapterId.slice(0, 8);
 }
+
+// ============================================================
+//  Step 5 / Final Step: Review, Save Draft & Export Actions
+// ============================================================
+
+export type QuestionReviewDetailDTO = {
+  id: string;
+  code: string;
+  questionText: string;
+  questionType: string;
+  difficulty: string;
+  marks: number;
+  options: unknown;
+  answerKey: string | null;
+  explanation: string | null;
+  subjectId: string;
+  subjectName: string;
+  subjectCode?: string;
+  chapterId: string | null;
+  chapterName: string | null;
+  topicId: string | null;
+  topicName: string | null;
+};
+
+export async function getSelectedQuestionsDetailsAction(
+  questionIds: string[]
+): Promise<QuestionReviewDetailDTO[]> {
+  const session = await requireSession();
+  if (!questionIds || questionIds.length === 0) return [];
+
+  const questions = await prisma.question.findMany({
+    where: {
+      id: { in: questionIds },
+      schoolId: session.schoolId,
+    },
+    include: {
+      subject: { select: { id: true, name: true, code: true } },
+      chapter: { select: { id: true, name: true } },
+      topic: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+  return questions.map((q) => ({
+    id: q.id,
+    code: q.code,
+    questionText: q.questionText,
+    questionType: q.questionType,
+    difficulty: q.difficulty,
+    marks: q.marks,
+    options: q.options,
+    answerKey: q.answerKey,
+    explanation: q.explanation,
+    subjectId: q.subjectId,
+    subjectName: q.subject.name,
+    subjectCode: q.subject.code || undefined,
+    chapterId: q.chapterId,
+    chapterName: q.chapter?.name ?? null,
+    topicId: q.topicId,
+    topicName: q.topic?.name ?? null,
+  }));
+}
+
+export type SaveWizardDraftInput = {
+  paperId?: string;
+  title: string;
+  examId: string;
+  languages: string[];
+  mode?: "manual" | "random" | "expert";
+  totalMarks?: number;
+  instructions?: string;
+  schoolHeader?: string;
+  headerTemplateId?: string | null;
+  headerConfig?: HeaderConfig | null;
+  pageConfig?: PageConfig;
+  setCount?: number;
+  wizardState?: PaperWizardState;
+  sections: {
+    title: string;
+    subjectCode?: string;
+    questionIds: string[];
+  }[];
+};
+
+export async function saveWizardDraftPaper(input: SaveWizardDraftInput): Promise<{
+  success: boolean;
+  paperId?: string;
+  error?: string;
+}> {
+  const session = await requireSession();
+  const allQuestionIds = input.sections.flatMap((s) => s.questionIds);
+  if (allQuestionIds.length === 0) {
+    return { success: false, error: "Please select at least one question." };
+  }
+
+  const normalizedSets =
+    input.setCount !== undefined && input.setCount > 0
+      ? normalizeSetCount(input.setCount)
+      : 1;
+
+  // Validate existing paper if paperId provided
+  if (input.paperId) {
+    const existing = await prisma.paper.findFirst({
+      where: { id: input.paperId, schoolId: session.schoolId },
+      select: { id: true, status: true },
+    });
+    if (!existing) {
+      return { success: false, error: "Paper not found." };
+    }
+    if (existing.status === "PUBLISHED") {
+      return { success: false, error: "Published papers cannot be edited until unpublished." };
+    }
+  }
+
+  // Fetch valid questions to ensure tenant isolation and compute marks
+  const questions = await prisma.question.findMany({
+    where: {
+      id: { in: allQuestionIds },
+      schoolId: session.schoolId,
+    },
+    select: {
+      id: true,
+      marks: true,
+      subjectId: true,
+    },
+  });
+
+  const marksMap = new Map(questions.map((q) => [q.id, q.marks]));
+  const primarySubjectId = questions[0]?.subjectId ?? null;
+
+  const template = await resolveHeaderTemplateId(session.schoolId, input.headerTemplateId ?? undefined);
+  let resolvedHeaderTemplateId = template.id;
+
+  const isVidyadhish =
+    input.wizardState?.headerStyle === "vidyadhish" ||
+    input.headerTemplateId === "vidyadhish" ||
+    (!resolvedHeaderTemplateId && !input.headerConfig && input.wizardState?.headerStyle !== "simple");
+
+  // Only if no template explicitly chosen and NOT vidyadhish, check if school has a template matching this specific exam
+  if (isVidyadhish) {
+    resolvedHeaderTemplateId = null;
+  } else if (!resolvedHeaderTemplateId && input.headerTemplateId) {
+    // An explicit template ID was passed but not found, leave as null
+  } else if (!resolvedHeaderTemplateId) {
+    const examKeyword = (input.examId || "").replace(/[-_]/g, " ").trim();
+    if (examKeyword) {
+      const tableTemplate = await prisma.headerTemplate.findFirst({
+        where: {
+          schoolId: session.schoolId,
+          OR: [
+            { name: { contains: input.examId, mode: "insensitive" } },
+            { name: { contains: examKeyword, mode: "insensitive" } },
+          ],
+        },
+        select: { id: true },
+      }).catch(() => null);
+      if (tableTemplate) {
+        resolvedHeaderTemplateId = tableTemplate.id;
+      }
+    }
+  }
+
+  // Determine final structured headerConfig
+  let finalHeaderConfig: HeaderConfig | null = input.headerConfig ?? null;
+  if (!finalHeaderConfig && isVidyadhish) {
+    const customConfig = input.wizardState?.customExamConfig;
+    const defaultExamType =
+      input.examId === "custom"
+        ? (customConfig?.testType || "UNIT TEST 1")
+        : input.examId === "neet"
+          ? "NEET"
+          : input.examId === "gujcet"
+            ? "GUJCET"
+            : "JEE-MAINS";
+
+    finalHeaderConfig = buildVidyadhishHeaderConfig(
+      input.wizardState?.vidyadhishHeader || {
+        schoolName: "VIDYADHISH VIDYASANKUL",
+        examType: defaultExamType,
+        session: "(Academic Session : 2026 - 2027)",
+        batch: "RAGHAV",
+        className: customConfig?.classLevelName || "11-TH",
+        testType: customConfig?.testType || "MINOR-6",
+        medium: input.languages?.includes("GUJARATI") ? "GUJARATI MEDIUM" : "ENGLISH MEDIUM",
+      }
+    );
+  }
+
+  // Construct complete wizard step history to persist in pageConfig
+  const effectiveWizardState: PaperWizardState = {
+    examId: (input.examId as any) || "jee-main",
+    languages: input.languages && input.languages.length > 0 ? input.languages : ["ENGLISH"],
+    mode: input.mode || input.wizardState?.mode || "manual",
+    randomChapters: input.wizardState?.randomChapters ?? [],
+    randomTopics: input.wizardState?.randomTopics ?? [],
+    randomQuestionsCountMap: input.wizardState?.randomQuestionsCountMap,
+    selectedQuestionsMap: input.wizardState?.selectedQuestionsMap,
+    setCount: input.setCount !== undefined ? input.setCount : input.wizardState?.setCount,
+    headerStyle: isVidyadhish ? "vidyadhish" : "simple",
+    vidyadhishHeader: input.wizardState?.vidyadhishHeader,
+    branding: input.wizardState?.branding,
+    headerTemplateId: resolvedHeaderTemplateId ?? input.headerTemplateId,
+    examInstructions: input.instructions,
+    ...(input.wizardState || {}),
+  };
+
+  const finalPageConfig = {
+    ...(input.pageConfig || {}),
+    wizardState: effectiveWizardState,
+  };
+
+  try {
+    const result = await prisma.$transaction(
+      async (tx) => {
+        let targetPaperId: string;
+
+        const effectiveDuration =
+          input.wizardState?.customExamConfig?.durationMinutes ||
+          (input.examId === "neet" ? 200 : 180);
+
+        if (input.paperId) {
+          // Update existing unpublished paper
+          await tx.paper.update({
+            where: { id: input.paperId },
+            data: {
+              title: input.title.trim() || `${input.examId.toUpperCase()} Exam Paper`,
+              totalMarks: input.totalMarks ?? questions.reduce((sum, q) => sum + q.marks, 0),
+              duration: effectiveDuration,
+              instructions: input.instructions || null,
+              schoolHeader: input.schoolHeader || null,
+              headerTemplateId: resolvedHeaderTemplateId || null,
+              headerConfig: finalHeaderConfig ? (finalHeaderConfig as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+              pageConfig: finalPageConfig as unknown as Prisma.InputJsonValue,
+              setCount: normalizedSets,
+              subjectId: primarySubjectId,
+            },
+          });
+
+          // Delete existing sections (cascades to delete paperSectionQuestion)
+          await tx.paperSection.deleteMany({
+            where: { paperId: input.paperId },
+          });
+
+          targetPaperId = input.paperId;
+        } else {
+          // 1. Create Paper row as DRAFT (unpublished)
+          const createdPaper = await tx.paper.create({
+            data: {
+              title: input.title.trim() || `${input.examId.toUpperCase()} Exam Paper`,
+              status: "DRAFT",
+              generationMode: "MANUAL",
+              totalMarks: input.totalMarks ?? questions.reduce((sum, q) => sum + q.marks, 0),
+              duration: effectiveDuration,
+              instructions: input.instructions || null,
+              schoolHeader: input.schoolHeader || null,
+              headerTemplateId: resolvedHeaderTemplateId || null,
+              headerConfig: finalHeaderConfig ? (finalHeaderConfig as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+              pageConfig: finalPageConfig as unknown as Prisma.InputJsonValue,
+              setCount: normalizedSets,
+              schoolId: session.schoolId,
+              createdById: session.id,
+              subjectId: primarySubjectId,
+            },
+          });
+          targetPaperId = createdPaper.id;
+        }
+
+        // 2. Create Paper Sections with batched questions
+        for (let sIdx = 0; sIdx < input.sections.length; sIdx++) {
+          const sec = input.sections[sIdx];
+          if (!sec.questionIds || sec.questionIds.length === 0) continue;
+
+          // Calculate section total marks up front
+          const sectionMarks = sec.questionIds.reduce(
+            (sum, qId) => sum + (marksMap.get(qId) ?? 4),
+            0
+          );
+
+          const section = await tx.paperSection.create({
+            data: {
+              title: sec.title || `Section ${String.fromCharCode(65 + sIdx)}`,
+              order: sIdx,
+              totalMarks: sectionMarks,
+              paperId: targetPaperId,
+            },
+          });
+
+          // 3. Batch connect questions via single createMany SQL query
+          const sectionQuestionsData = sec.questionIds.map((qId, qIdx) => ({
+            order: qIdx,
+            sectionId: section.id,
+            questionId: qId,
+            marksOverride: marksMap.get(qId) ?? null,
+          }));
+
+          if (sectionQuestionsData.length > 0) {
+            await tx.paperSectionQuestion.createMany({
+              data: sectionQuestionsData,
+            });
+          }
+        }
+
+        return { id: targetPaperId };
+      },
+      { maxWait: 15000, timeout: 60000 }
+    );
+
+    revalidatePapers();
+    return { success: true, paperId: result.id };
+  } catch (err: any) {
+    console.error("saveWizardDraftPaper error:", err);
+    return { success: false, error: err?.message || "Failed to save paper as draft." };
+  }
+}
+
+// ============================================================
+//  Unpublish Paper (reverts status to DRAFT to allow editing)
+// ============================================================
+
+export async function unpublishPaper(id: string): Promise<ActionState> {
+  const { schoolId } = await requireSession();
+  try {
+    const existing = await prisma.paper.findFirst({
+      where: { id, schoolId },
+      select: { id: true, status: true },
+    });
+    if (!existing) {
+      return { success: false, error: "Paper not found." };
+    }
+    await prisma.paper.updateMany({
+      where: { id, schoolId },
+      data: { status: "DRAFT" },
+    });
+    revalidatePapers();
+    return { success: true, id, message: "Paper unpublished and ready for editing." };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Could not unpublish paper." };
+  }
+}
+
+// ============================================================
+//  Get Paper Details for Wizard Editing
+// ============================================================
+
+export type WizardEditPaperDTO = {
+  id: string;
+  title: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  totalMarks: number;
+  instructions: string;
+  schoolHeader: string | null;
+  headerTemplateId: string | null;
+  pageConfig: PageConfig;
+  setCount: number;
+  examId: "jee-main" | "jee-advanced" | "neet" | "gujcet" | "custom";
+  selectedLanguages: string[];
+  selectedMode: "manual" | "random" | "expert";
+  selectedQuestionsMap: Record<string, string[]>;
+  branding?: {
+    instituteName: string;
+    examSubtitle: string;
+    showStudentName: boolean;
+    showRollNo: boolean;
+    showBatch: boolean;
+    showDate: boolean;
+    showTime: boolean;
+    showTotalMarks: boolean;
+    examDate: string;
+    examDuration: string;
+  };
+  selectedRandomChapters?: string[];
+  selectedRandomTopics?: string[];
+  randomQuestionsCountMap?: Record<string, number>;
+  headerStyle?: "vidyadhish" | "simple";
+  vidyadhishHeader?: VidyadhishTableHeaderState;
+  headerConfig?: HeaderConfig | null;
+  customExamConfig?: CustomExamConfig;
+};
+
+export async function getPaperForWizardEdit(paperId: string): Promise<WizardEditPaperDTO | null> {
+  const session = await requireSession();
+
+  const paper = await prisma.paper.findFirst({
+    where: {
+      id: paperId,
+      schoolId: session.schoolId,
+    },
+    include: {
+      headerTemplate: {
+        select: { id: true, name: true },
+      },
+      sections: {
+        orderBy: { order: "asc" },
+        include: {
+          questions: {
+            orderBy: { order: "asc" },
+            include: {
+              question: {
+                select: {
+                  id: true,
+                  medium: true,
+                  subject: {
+                    select: { id: true, name: true, code: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!paper) return null;
+
+  // Infer languages and question groupings
+  const languagesSet = new Set<string>();
+  const questionsMap: Record<string, string[]> = {
+    PHYSICS: [],
+    CHEMISTRY: [],
+    MATHEMATICS: [],
+    BIOLOGY: [],
+  };
+
+  for (const sec of paper.sections) {
+    for (const sq of sec.questions) {
+      const q = sq.question;
+      if (!q) continue;
+
+      if (q.medium === "GUJARATI") languagesSet.add("GUJARATI");
+      if (q.medium === "ENGLISH") languagesSet.add("ENGLISH");
+
+      const subName = (q.subject?.name || "").toUpperCase();
+      const subCode = (q.subject?.code || "").toUpperCase();
+      const secTitle = (sec.title || "").toUpperCase();
+
+      let targetCode = "PHYSICS";
+      if (
+        subCode === "CHEMISTRY" ||
+        subName.includes("CHEMIS") ||
+        secTitle.includes("CHEMIS") ||
+        subName.includes("રસાયણ") ||
+        secTitle.includes("રસાયણ")
+      ) {
+        targetCode = "CHEMISTRY";
+      } else if (
+        subCode === "MATHEMATICS" ||
+        subName.includes("MATH") ||
+        secTitle.includes("MATH") ||
+        subName.includes("ગણિત") ||
+        secTitle.includes("ગણિત")
+      ) {
+        targetCode = "MATHEMATICS";
+      } else if (
+        subCode === "BIOLOGY" ||
+        subName.includes("BIO") ||
+        secTitle.includes("BIO") ||
+        subName.includes("જીવવિજ્ઞાન") ||
+        secTitle.includes("જીવવિજ્ઞાન")
+      ) {
+        targetCode = "BIOLOGY";
+      } else if (
+        subCode === "PHYSICS" ||
+        subName.includes("PHYSIC") ||
+        secTitle.includes("PHYSIC") ||
+        subName.includes("ભૌતિક") ||
+        secTitle.includes("ભૌતિક")
+      ) {
+        targetCode = "PHYSICS";
+      } else {
+        targetCode = subCode || "PHYSICS";
+      }
+
+      if (!questionsMap[targetCode]) {
+        questionsMap[targetCode] = [];
+      }
+      if (!questionsMap[targetCode].includes(q.id)) {
+        questionsMap[targetCode].push(q.id);
+      }
+    }
+  }
+
+  const rawPageConfig = (paper.pageConfig as Record<string, unknown> | null) ?? null;
+  const storedWizardState = (rawPageConfig?.wizardState as PaperWizardState | undefined);
+
+  // 1. Resolve exam preset: Give primary precedence to stored wizard state
+  let examId: "jee-main" | "jee-advanced" | "neet" | "gujcet" | "custom" = "jee-main";
+  if (
+    storedWizardState?.examId &&
+    ["jee-main", "jee-advanced", "neet", "gujcet", "custom"].includes(storedWizardState.examId)
+  ) {
+    examId = storedWizardState.examId;
+  } else {
+    // Fallback heuristic for legacy papers: Check title first, then header template name
+    const titleLower = (paper.title || "").toLowerCase();
+    const headerNameLower = (paper.headerTemplate?.name || "").toLowerCase();
+
+    if (titleLower.includes("jee-advanced") || titleLower.includes("jee advanced")) {
+      examId = "jee-advanced";
+    } else if (
+      titleLower.includes("jee-main") ||
+      titleLower.includes("jee main") ||
+      titleLower.includes("jee")
+    ) {
+      examId = "jee-main";
+    } else if (titleLower.includes("neet")) {
+      examId = "neet";
+    } else if (titleLower.includes("gujcet")) {
+      examId = "gujcet";
+    } else if (titleLower.includes("custom")) {
+      examId = "custom";
+    } else if (
+      headerNameLower.includes("jee-advanced") ||
+      headerNameLower.includes("jee advanced")
+    ) {
+      examId = "jee-advanced";
+    } else if (
+      headerNameLower.includes("jee-main") ||
+      headerNameLower.includes("jee main") ||
+      headerNameLower.includes("jee")
+    ) {
+      examId = "jee-main";
+    } else if (headerNameLower.includes("neet")) {
+      examId = "neet";
+    } else if (headerNameLower.includes("gujcet")) {
+      examId = "gujcet";
+    } else if (questionsMap.BIOLOGY && questionsMap.BIOLOGY.length > 0) {
+      examId = "neet";
+    }
+  }
+
+  // 2. Resolve languages: Stored wizard state takes precedence
+  const selectedLanguages =
+    storedWizardState?.languages && storedWizardState.languages.length > 0
+      ? storedWizardState.languages
+      : languagesSet.size > 0
+        ? Array.from(languagesSet)
+        : ["ENGLISH"];
+
+  // 3. Resolve creation mode: Stored wizard state takes precedence
+  const selectedMode = storedWizardState?.mode || "manual";
+
+  // 4. Resolve headerStyle & vidyadhishHeader
+  let vidyadhishHeader: VidyadhishTableHeaderState | undefined = storedWizardState?.vidyadhishHeader;
+  let headerStyle: "vidyadhish" | "simple" = storedWizardState?.headerStyle ?? "vidyadhish";
+
+  if (!vidyadhishHeader && paper.headerConfig && typeof paper.headerConfig === "object") {
+    const canvas = (paper.headerConfig as any)?.canvas;
+    const tableBlock = canvas?.blocks?.find((b: any) => b.kind === "vidyadhishTable");
+    if (tableBlock) {
+      headerStyle = "vidyadhish";
+      vidyadhishHeader = {
+        schoolName: tableBlock.schoolName || "VIDYADHISH VIDYASANKUL",
+        examType: tableBlock.examType || (examId === "neet" ? "NEET" : examId === "gujcet" ? "GUJCET" : "JEE-MAINS"),
+        session: tableBlock.session || "(Academic Session : 2026 - 2027)",
+        batch: tableBlock.batch || "RAGHAV",
+        className: tableBlock.className || "B1, B2",
+        testType: tableBlock.testType || "MINOR-6",
+        medium: tableBlock.medium || (selectedLanguages.includes("GUJARATI") ? "GUJARATI MEDIUM" : "ENGLISH MEDIUM"),
+      };
+    }
+  }
+
+  return {
+    id: paper.id,
+    title: paper.title,
+    status: paper.status,
+    totalMarks: paper.totalMarks,
+    instructions: paper.instructions || "",
+    schoolHeader: paper.schoolHeader,
+    headerTemplateId: paper.headerTemplateId,
+    headerConfig: paper.headerConfig as HeaderConfig | null,
+    pageConfig: paper.pageConfig ? normalizePageConfig(paper.pageConfig) : {
+      size: "A4",
+      orientation: "portrait",
+      margins: { top: 15, right: 15, bottom: 15, left: 15 },
+      fontScale: 1.0,
+      lineHeight: 1.5,
+      showPageNumbers: true,
+      answerKeyOnNewPage: true,
+      columns: 1,
+      showBorder: false,
+    },
+    setCount: paper.setCount ?? storedWizardState?.setCount ?? 1,
+    examId,
+    selectedLanguages,
+    selectedMode,
+    selectedQuestionsMap: questionsMap,
+    headerStyle,
+    vidyadhishHeader,
+    branding: storedWizardState?.branding,
+    selectedRandomChapters: storedWizardState?.randomChapters ?? [],
+    selectedRandomTopics: storedWizardState?.randomTopics ?? [],
+    randomQuestionsCountMap: storedWizardState?.randomQuestionsCountMap ?? {
+      PHYSICS: 25,
+      CHEMISTRY: 25,
+      MATHEMATICS: 25,
+      BIOLOGY: 25,
+    },
+    customExamConfig: storedWizardState?.customExamConfig,
+  };
+}
+
+// ============================================================
+//  Random Mode: Sample Random Questions from Selected Chapters/Topics
+// ============================================================
+
+export type SampleRandomQuestionsInput = {
+  examId?: string;
+  languages: string[];
+  subjectSelections: Record<
+    string,
+    {
+      chapterIds: string[];
+      topicIds: string[];
+      questionCount: number;
+    }
+  >;
+};
+
+export type SampleRandomQuestionsResult = {
+  success: boolean;
+  selectedQuestionsMap: Record<string, string[]>;
+  totalPicked: number;
+  error?: string;
+};
+
+export async function sampleRandomQuestionsAction(
+  input: SampleRandomQuestionsInput
+): Promise<SampleRandomQuestionsResult> {
+  const session = await requireSession();
+  const isGujarati = input.languages.includes("GUJARATI");
+  const preferredMedium: "GUJARATI" | "ENGLISH" = isGujarati ? "GUJARATI" : "ENGLISH";
+
+  let teacherSubjectFilter: Prisma.QuestionWhereInput = {};
+  if (session.role === "TEACHER") {
+    const mySubjects = await teacherSubjectIds(session.id);
+    teacherSubjectFilter = { subjectId: { in: mySubjects } };
+  }
+
+  const selectedQuestionsMap: Record<string, string[]> = {};
+  let totalPicked = 0;
+
+  try {
+    for (const [subjectCode, config] of Object.entries(input.subjectSelections)) {
+      const { chapterIds, topicIds, questionCount } = config;
+      if (questionCount <= 0) continue;
+      if (chapterIds.length === 0 && topicIds.length === 0) continue;
+
+      // Filter: match selected topicIds OR selected chapterIds
+      const orConditions: Prisma.QuestionWhereInput[] = [];
+      if (topicIds && topicIds.length > 0) {
+        orConditions.push({ topicId: { in: topicIds } });
+      }
+      if (chapterIds && chapterIds.length > 0) {
+        orConditions.push({ chapterId: { in: chapterIds } });
+      }
+
+      const where: Prisma.QuestionWhereInput = {
+        schoolId: session.schoolId,
+        status: "APPROVED",
+        isActive: true,
+        medium: preferredMedium,
+        ...teacherSubjectFilter,
+        OR: orConditions,
+      };
+
+      const candidates = await prisma.question.findMany({
+        where,
+        select: { id: true },
+      });
+
+      // Randomly shuffle using Fisher-Yates
+      const shuffled = shuffleArray(candidates);
+      const picked = shuffled.slice(0, questionCount).map((q) => q.id);
+
+      if (picked.length > 0) {
+        selectedQuestionsMap[subjectCode] = picked;
+        totalPicked += picked.length;
+      }
+    }
+
+    if (totalPicked === 0) {
+      return {
+        success: false,
+        selectedQuestionsMap: {},
+        totalPicked: 0,
+        error: "No approved questions found in the selected chapters/topics for this language.",
+      };
+    }
+
+    return {
+      success: true,
+      selectedQuestionsMap,
+      totalPicked,
+    };
+  } catch (err: any) {
+    console.error("sampleRandomQuestionsAction error:", err);
+    return {
+      success: false,
+      selectedQuestionsMap: {},
+      totalPicked: 0,
+      error: err?.message || "Failed to randomly select questions.",
+    };
+  }
+}
+
+// ============================================================
+//  Replace Question Option — Candidate Questions from Same Chapter/Topic
+// ============================================================
+
+export type ReplacementQuestionDTO = {
+  id: string;
+  code: string;
+  questionText: string;
+  questionType: string;
+  difficulty: string;
+  marks: number;
+  options: unknown;
+  answerKey: string | null;
+  explanation: string | null;
+  subjectName: string;
+  chapterName: string;
+  topicName: string | null;
+};
+
+export async function getReplacementQuestionsAction(params: {
+  questionId: string;
+  excludeQuestionIds: string[];
+}): Promise<{
+  success: boolean;
+  sourceQuestion?: {
+    id: string;
+    code: string;
+    questionText: string;
+    chapterName: string | null;
+    topicName: string | null;
+    subjectName: string;
+    chapterId: string | null;
+    topicId: string | null;
+  };
+  questions?: ReplacementQuestionDTO[];
+  error?: string;
+}> {
+  const session = await requireSession();
+
+  const current = await prisma.question.findFirst({
+    where: { id: params.questionId, schoolId: session.schoolId },
+    include: {
+      subject: { select: { id: true, name: true } },
+      chapter: { select: { id: true, name: true } },
+      topic: { select: { id: true, name: true } },
+    },
+  });
+
+  if (!current) {
+    return { success: false, error: "Question not found." };
+  }
+
+  const allExcluded = Array.from(new Set([params.questionId, ...(params.excludeQuestionIds || [])]));
+
+  // Primary: Same chapter AND topic
+  let candidates = await prisma.question.findMany({
+    where: {
+      schoolId: session.schoolId,
+      id: { notIn: allExcluded },
+      subjectId: current.subjectId,
+      chapterId: current.chapterId,
+      ...(current.topicId ? { topicId: current.topicId } : {}),
+      status: "APPROVED",
+      isActive: true,
+    },
+    include: {
+      subject: { select: { name: true } },
+      chapter: { select: { name: true } },
+      topic: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 25,
+  });
+
+  // Secondary fallback: If less than 6 candidates, also include other topics in the same chapter
+  if (candidates.length < 6 && current.chapterId) {
+    const existingIds = new Set(candidates.map((c) => c.id));
+    const extra = await prisma.question.findMany({
+      where: {
+        schoolId: session.schoolId,
+        id: { notIn: [...allExcluded, ...Array.from(existingIds)] },
+        subjectId: current.subjectId,
+        chapterId: current.chapterId,
+        status: "APPROVED",
+        isActive: true,
+      },
+      include: {
+        subject: { select: { name: true } },
+        chapter: { select: { name: true } },
+        topic: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 25 - candidates.length,
+    });
+    candidates = [...candidates, ...extra];
+  }
+
+  return {
+    success: true,
+    sourceQuestion: {
+      id: current.id,
+      code: current.code,
+      questionText: current.questionText,
+      chapterName: current.chapter?.name ?? null,
+      topicName: current.topic?.name ?? null,
+      subjectName: current.subject.name,
+      chapterId: current.chapterId,
+      topicId: current.topicId,
+    },
+    questions: candidates.map((q) => ({
+      id: q.id,
+      code: q.code,
+      questionText: q.questionText,
+      questionType: q.questionType,
+      difficulty: q.difficulty,
+      marks: q.marks,
+      options: q.options,
+      answerKey: q.answerKey,
+      explanation: q.explanation,
+      subjectName: q.subject.name,
+      chapterName: q.chapter?.name ?? "Chapter",
+      topicName: q.topic?.name ?? null,
+    })),
+  };
+}
+
+// ============================================================
+//  Convert Question Type (MCQ <-> NUMERIC)
+// ============================================================
+
+export async function convertQuestionTypeAction(input: {
+  questionId: string;
+  targetType: "NUMERIC" | "MCQ";
+  customAnswerKey?: string;
+}): Promise<{
+  success: boolean;
+  question?: QuestionReviewDetailDTO;
+  error?: string;
+}> {
+  const session = await requireSession();
+
+  const question = await prisma.question.findFirst({
+    where: { id: input.questionId, schoolId: session.schoolId },
+    include: {
+      subject: { select: { id: true, name: true, code: true } },
+      chapter: { select: { id: true, name: true } },
+      topic: { select: { id: true, name: true } },
+    },
+  });
+
+  if (!question) {
+    return { success: false, error: "Question not found." };
+  }
+
+  try {
+    let newAnswerKey = input.customAnswerKey?.trim();
+
+    if (input.targetType === "NUMERIC") {
+      if (!newAnswerKey) {
+        const parsedOpts = parseMcqOptions(question.options);
+        const correctChoice =
+          parsedOpts.find((o) => o.isCorrect) ||
+          parsedOpts.find((o) => o.label.toUpperCase() === (question.answerKey || "").toUpperCase());
+
+        if (correctChoice) {
+          newAnswerKey = correctChoice.text.replace(/^[+-]?\s*/, "").trim();
+        } else {
+          newAnswerKey = question.answerKey || "";
+        }
+      }
+
+      await prisma.question.update({
+        where: { id: question.id },
+        data: {
+          questionType: "NUMERIC",
+          answerKey: newAnswerKey,
+        },
+      });
+    } else {
+      // Converting to MCQ
+      const parsedOpts = parseMcqOptions(question.options);
+      let newOptions = question.options;
+      let mcqKey = "A";
+
+      if (!parsedOpts || parsedOpts.length === 0) {
+        newOptions = [
+          { label: "A", text: question.answerKey || "10", isCorrect: true },
+          { label: "B", text: "20", isCorrect: false },
+          { label: "C", text: "30", isCorrect: false },
+          { label: "D", text: "40", isCorrect: false },
+        ];
+        mcqKey = "A";
+      } else {
+        const hasCorrect = parsedOpts.some((o) => o.isCorrect);
+        if (!hasCorrect && parsedOpts.length > 0) {
+          parsedOpts[0].isCorrect = true;
+          newOptions = parsedOpts;
+          mcqKey = parsedOpts[0].label;
+        } else {
+          mcqKey = parsedOpts.find((o) => o.isCorrect)?.label || "A";
+        }
+      }
+
+      await prisma.question.update({
+        where: { id: question.id },
+        data: {
+          questionType: "MCQ",
+          options: newOptions as unknown as Prisma.InputJsonValue,
+          answerKey: mcqKey,
+        },
+      });
+    }
+
+    const updated = await prisma.question.findUnique({
+      where: { id: question.id },
+      include: {
+        subject: { select: { id: true, name: true, code: true } },
+        chapter: { select: { id: true, name: true } },
+        topic: { select: { id: true, name: true } },
+      },
+    });
+
+    if (!updated) return { success: false, error: "Failed to reload question." };
+
+    return {
+      success: true,
+      question: {
+        id: updated.id,
+        code: updated.code,
+        questionText: updated.questionText,
+        questionType: updated.questionType,
+        difficulty: updated.difficulty,
+        marks: updated.marks,
+        options: updated.options,
+        answerKey: updated.answerKey,
+        explanation: updated.explanation,
+        subjectId: updated.subjectId,
+        subjectName: updated.subject.name,
+        subjectCode: updated.subject.code || undefined,
+        chapterId: updated.chapterId,
+        chapterName: updated.chapter?.name ?? null,
+        topicId: updated.topicId,
+        topicName: updated.topic?.name ?? null,
+      },
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Failed to convert question type." };
+  }
+}
+
+

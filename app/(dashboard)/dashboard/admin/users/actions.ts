@@ -25,6 +25,7 @@ const createUserSchema = z.object({
   role: z.enum(USER_ROLE_VALUES),
   classLevelId: z.string().trim().optional().nullable(),
   subjectIds: z.array(z.string()).optional().default([]),
+  schoolRoleId: z.string().trim().optional().nullable(),
 });
 
 const updateUserSchema = z.object({
@@ -35,6 +36,7 @@ const updateUserSchema = z.object({
   classLevelId: z.string().trim().optional().nullable(),
   isActive: z.boolean().optional(),
   subjectIds: z.array(z.string()).optional().default([]),
+  schoolRoleId: z.string().trim().optional().nullable(),
 });
 
 export type UserActionResult = {
@@ -62,6 +64,15 @@ export async function createUser(raw: unknown): Promise<UserActionResult> {
       if (!cls) return { success: false, error: "The selected class does not belong to this school." };
     }
 
+    // Custom role must belong to this tenant
+    if (data.schoolRoleId) {
+      const r = await prisma.schoolRole.findFirst({
+        where: { id: data.schoolRoleId, schoolId: scope.schoolId },
+        select: { id: true },
+      });
+      if (!r) return { success: false, error: "The selected role does not belong to this school." };
+    }
+
     // Subjects (teachers only) must belong to this tenant.
     const subjectIds = data.role === "TEACHER" ? pickedSubjects : [];
     if (subjectIds.length > 0) {
@@ -77,6 +88,7 @@ export async function createUser(raw: unknown): Promise<UserActionResult> {
     const user = await prisma.user.create({
       data: {
         ...data,
+        schoolRoleId: data.role === "TEACHER" ? data.schoolRoleId || null : null,
         passwordHash,
         schoolId: scope.schoolId,
         isActive: true,
@@ -88,6 +100,7 @@ export async function createUser(raw: unknown): Promise<UserActionResult> {
       select: { id: true },
     });
     revalidatePath("/dashboard/admin/users");
+    revalidatePath("/dashboard/admin/roles");
     return { success: true, userId: user.id };
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
@@ -121,6 +134,15 @@ export async function updateUser(raw: unknown): Promise<UserActionResult> {
       if (!cls) return { success: false, error: "The selected class does not belong to this school." };
     }
 
+    // Custom role must belong to this tenant
+    if (data.schoolRoleId) {
+      const r = await prisma.schoolRole.findFirst({
+        where: { id: data.schoolRoleId, schoolId: scope.schoolId },
+        select: { id: true },
+      });
+      if (!r) return { success: false, error: "The selected role does not belong to this school." };
+    }
+
     // Subject assignments (teachers only) must belong to this tenant.
     const subjectIds = data.role === "TEACHER" ? pickedSubjects : [];
     if (subjectIds.length > 0) {
@@ -140,6 +162,7 @@ export async function updateUser(raw: unknown): Promise<UserActionResult> {
           name: data.name,
           email: data.email,
           role: data.role as UserRole,
+          schoolRoleId: data.role === "TEACHER" ? data.schoolRoleId || null : null,
           classLevelId: data.role === "STUDENT" ? data.classLevelId ?? null : null,
           ...(typeof data.isActive === "boolean" ? { isActive: data.isActive } : {}),
         },
@@ -153,6 +176,7 @@ export async function updateUser(raw: unknown): Promise<UserActionResult> {
         : []),
     ]);
     revalidatePath("/dashboard/admin/users");
+    revalidatePath("/dashboard/admin/roles");
     return { success: true, userId };
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {

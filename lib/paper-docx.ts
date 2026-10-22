@@ -37,8 +37,13 @@ import {
   type HeaderConfig,
   type HeaderMetaGridRow,
   type HeaderTokenContext,
-} from "@/lib/paper-header";
-import { correctMcqLabels, parseMatchPairs, parseMcqOptions } from "@/lib/question-options";
+import {
+  correctMcqLabels,
+  parseMatchPairs,
+  parseMcqOptions,
+  resolveAnswerKeyDisplay,
+  resolveAnswerKeyForGrid,
+} from "@/lib/question-options";
 import { applySetTransform, normalizeSetCount, setLabel } from "@/lib/paper-sets";
 import { displaySectionInstructions } from "@/lib/section-instructions";
 import { type PaperDocumentType } from "@/lib/paper-document";
@@ -322,10 +327,9 @@ export function buildPaperDocx(paper: DocxPaper, options: DocxBuildOptions): Uin
         );
       }
 
-      // Answer key — inline under the question. When the answers go on their
-      // own page they are collected per section after the questions instead, so
-      // they can be grouped and numbered exactly like the printed paper.
-      if (includeAnswerKey && !pageConfig.answerKeyOnNewPage) {
+      // Answer key — inline under the question. On question papers (student copy),
+      // answers and explanations are never output inline under questions.
+      if (documentType !== "paper" && includeAnswerKey && !pageConfig.answerKeyOnNewPage) {
         if (q.answerKey) {
           out.push(para([{ text: `Answer: ${q.answerKey}`, size: size(10), color: GREEN }], 30, { indent: 340, lineSpacing: lh }));
         }
@@ -344,20 +348,11 @@ export function buildPaperDocx(paper: DocxPaper, options: DocxBuildOptions): Uin
       const sectionAnswers: string[] = [];
       section.questions.forEach((sq, i) => {
         const q = sq.question;
-        if (!q.answerKey && !q.explanation) return;
+        if (!q.answerKey) return;
 
         const runs: Run[] = [{ text: `${numbers[i]}.  `, bold: true, size: size(10), color: DARK }];
         if (q.answerKey) runs.push({ text: `Answer: ${q.answerKey}`, size: size(10), color: GREEN });
         sectionAnswers.push(para(runs, 30, { indent: 340, lineSpacing: lh }));
-
-        if (q.explanation) {
-          sectionAnswers.push(
-            para([{ text: `Explanation: ${q.explanation}`, size: size(9.5), color: GRAY }], 40, {
-              indent: 520,
-              lineSpacing: lh,
-            })
-          );
-        }
       });
 
       if (sectionAnswers.length > 0) {
@@ -425,31 +420,78 @@ function standaloneBody(
 
   let hasContent = false;
 
-  /** Word mirror of the PDF answer-key list: bordered "1 - A" rows. */
+  /** Word mirror of the PDF answer-key list: clean black & white 10-column horizontal table format. */
   const answerListTable = (
-    rows: { number: number; answer: string }[],
+    items: { number: number; answer: string }[],
     sz: (pt: number) => number,
     widthTwips: number
   ): string => {
-    const cellWidth = Math.max(600, Math.floor(widthTwips));
-    return borderedTable(
-      widthTwips,
-      rows.map((row) => [
+    if (items.length === 0) return "";
+    const CHUNK_SIZE = 10;
+    const LEAD_WIDTH = 1200; // ~60pt
+    const remainingWidth = Math.max(1000, widthTwips - LEAD_WIDTH);
+    const colWidth = Math.floor(remainingWidth / CHUNK_SIZE);
+    const actualTotal = LEAD_WIDTH + colWidth * CHUNK_SIZE;
+
+    const tables: string[] = [];
+
+    for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+      const chunk = items.slice(i, i + CHUNK_SIZE);
+      const padding = CHUNK_SIZE - chunk.length;
+
+      const qRow: DocxTableCell[] = [
         {
-          widthTwips: cellWidth,
-          vAlign: "center" as const,
-          paragraphs: para(
-            [
-              { text: `${row.number} -  `, bold: true, size: sz(10.5), color: DARK },
-              { text: row.answer, size: sz(10.5), color: GREEN },
-            ],
-            0,
-            { lineSpacing: lh }
-          ),
+          widthTwips: LEAD_WIDTH,
+          vAlign: "center",
+          paragraphs: para([{ text: "Q. No.", bold: true, size: sz(9), color: DARK }], 0, {
+            align: "center",
+            lineSpacing: lh,
+          }),
         },
-      ]),
-      "94a3b8"
-    );
+        ...chunk.map((c) => ({
+          widthTwips: colWidth,
+          vAlign: "center" as const,
+          paragraphs: para([{ text: String(c.number), bold: true, size: sz(9.5), color: DARK }], 0, {
+            align: "center",
+            lineSpacing: lh,
+          }),
+        })),
+        ...Array.from({ length: padding }).map(() => ({
+          widthTwips: colWidth,
+          vAlign: "center" as const,
+          paragraphs: para([{ text: "" }], 0),
+        })),
+      ];
+
+      const aRow: DocxTableCell[] = [
+        {
+          widthTwips: LEAD_WIDTH,
+          vAlign: "center",
+          paragraphs: para([{ text: "Ans.", bold: true, size: sz(9), color: DARK }], 0, {
+            align: "center",
+            lineSpacing: lh,
+          }),
+        },
+        ...chunk.map((c) => ({
+          widthTwips: colWidth,
+          vAlign: "center" as const,
+          paragraphs: para([{ text: c.answer, bold: true, size: sz(10.5), color: DARK }], 0, {
+            align: "center",
+            lineSpacing: lh,
+          }),
+        })),
+        ...Array.from({ length: padding }).map(() => ({
+          widthTwips: colWidth,
+          vAlign: "center" as const,
+          paragraphs: para([{ text: "" }], 0),
+        })),
+      ];
+
+      tables.push(borderedTable(actualTotal, [qRow, aRow], "000000"));
+      tables.push(para([{ text: "" }], 20));
+    }
+
+    return tables.join("");
   };
 
   // Continuous numbering across sections — matches the paper, the PDF and the
@@ -459,6 +501,7 @@ function standaloneBody(
   for (const section of paper.sections) {
     const body: string[] = [];
     const listRows: { number: number; answer: string }[] = [];
+    const descriptiveRows: { number: number; fullAnswer: string }[] = [];
 
     section.questions.forEach((sq) => {
       const q = sq.question;
@@ -523,18 +566,64 @@ function standaloneBody(
       // Answer key — answers only, no explanations (they live in the solution).
       if (!q.answerKey) return;
       hasContent = true;
-      listRows.push({ number: questionNumber, answer: q.answerKey });
+      const res = resolveAnswerKeyForGrid(q.questionType, q.options, q.answerKey);
+      if (res.cellText && res.cellText !== "-") {
+        listRows.push({ number: questionNumber, answer: res.cellText });
+        if (res.isDescriptive) {
+          descriptiveRows.push({ number: questionNumber, fullAnswer: res.fullAnswer });
+        }
+      }
     });
 
     if (body.length > 0 || listRows.length > 0) {
-      out.push(
-        para([{ text: section.title, bold: true, size: size(12), color: NAVY }], 30, {
-          lineSpacing: lh,
-        })
-      );
-      out.push(dividerPara("single", "#02015c"));
+      if (paper.sections.length > 1 || isSolution) {
+        out.push(
+          para([{ text: section.title, bold: true, size: size(12), color: NAVY }], 30, {
+            lineSpacing: lh,
+          })
+        );
+        out.push(dividerPara("single", "#02015c"));
+      }
       out.push(...body);
-      if (listRows.length > 0) out.push(answerListTable(listRows, size, contentWidthTwips));
+      if (listRows.length > 0) {
+        out.push(answerListTable(listRows, size, contentWidthTwips));
+        if (descriptiveRows.length > 0) {
+          out.push(
+            para(
+              [{ text: "Descriptive / Short Answers", bold: true, size: size(11), color: DARK }],
+              10,
+              { lineSpacing: lh }
+            )
+          );
+          out.push(
+            para(
+              [
+                {
+                  text: "* For questions marked with an asterisk (*) in the table above:",
+                  italic: true,
+                  size: size(9),
+                  color: GRAY,
+                },
+              ],
+              10,
+              { lineSpacing: lh }
+            )
+          );
+          for (const d of descriptiveRows) {
+            out.push(
+              para(
+                [
+                  { text: `Q. ${d.number}:  `, bold: true, size: size(10), color: DARK },
+                  { text: d.fullAnswer, size: size(10), color: DARK },
+                ],
+                10,
+                { indent: 200, lineSpacing: lh }
+              )
+            );
+          }
+          out.push(para([{ text: "" }], 20));
+        }
+      }
     }
   }
 
@@ -651,14 +740,40 @@ function headerParagraphs(
 
       if (block.kind === "vidyadhishTable") {
         out.push(
-          para([{ text: block.schoolName, bold: true, size: 32, color: hexToWord("#4a154b", NAVY), font: WORD_FONT.Rasa }], 40, { align: "center", lineSpacing: lineHeight })
+          para(
+            [{ text: resolveHeaderTokens(block.schoolName, ctx), bold: true, size: 34, color: hexToWord("#3d1443", NAVY), font: WORD_FONT.Rasa }],
+            40,
+            { align: "center", lineSpacing: lineHeight }
+          )
         );
         out.push(
-          para([{ text: block.session, size: 24, font: WORD_FONT.Nunito }], 20, { align: "center", lineSpacing: lineHeight })
+          para(
+            [{ text: resolveHeaderTokens(block.session, ctx), bold: true, size: 24, font: WORD_FONT.Nunito }],
+            20,
+            { align: "center", lineSpacing: lineHeight }
+          )
         );
         out.push(
-          para([{ text: `${block.batch} | ${ctx.className || ""} | ${block.testType}`, size: 20, color: GRAY, font: WORD_FONT.Nunito }], 20, { align: "center", lineSpacing: lineHeight })
+          para(
+            [
+              { text: `BATCH : ${resolveHeaderTokens(block.batch, ctx)}`, bold: true, size: 20, color: DARK },
+              { text: "   |   ", color: GRAY },
+              { text: `CLASS : ${resolveHeaderTokens(ctx.className || "B1, B2", ctx)}`, bold: true, size: 20, color: DARK },
+              { text: "   |   ", color: GRAY },
+              { text: `TEST TYPE : ${resolveHeaderTokens(block.testType, ctx)}`, bold: true, size: 20, color: DARK },
+            ],
+            20,
+            { align: "center", lineSpacing: lineHeight }
+          )
         );
+        out.push(
+          para(
+            [{ text: resolveHeaderTokens(block.medium, ctx), bold: true, size: 26, color: DARK }],
+            30,
+            { align: "center", lineSpacing: lineHeight }
+          )
+        );
+        out.push(dividerPara("single", "#000000"));
         continue;
       }
 

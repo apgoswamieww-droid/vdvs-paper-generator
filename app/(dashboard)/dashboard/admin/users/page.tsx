@@ -14,6 +14,8 @@ export type AdminUserRow = {
   name: string | null;
   email: string;
   role: UserRole;
+  schoolRoleId: string | null;
+  schoolRoleName: string | null;
   className: string | null;
   isActive: boolean;
   subjectIds: string[];
@@ -27,6 +29,13 @@ export type SubjectOption = {
   className: string;
 };
 
+export type SchoolRoleOption = {
+  id: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+};
+
 const STAFF_ROLES: UserRole[] = ["TEACHER", "STUDENT"];
 
 export default async function AdminUsersPage({
@@ -37,7 +46,7 @@ export default async function AdminUsersPage({
   const params = await searchParams;
   const scope = await resolveAdminScope(params.schoolId);
 
-  const [users, classes, subjects, school, importHistory] = await Promise.all([
+  const [users, classes, subjects, school, importHistory, schoolRoles] = await Promise.all([
     prisma.user.findMany({
       where: { schoolId: scope.schoolId, role: { in: STAFF_ROLES } },
       orderBy: { createdAt: "desc" },
@@ -46,6 +55,8 @@ export default async function AdminUsersPage({
         name: true,
         email: true,
         role: true,
+        schoolRoleId: true,
+        schoolRole: { select: { id: true, name: true } },
         isActive: true,
         classLevel: { select: { name: true } },
         assignedSubjects: { select: { subject: { select: { id: true, name: true } } } },
@@ -82,6 +93,11 @@ export default async function AdminUsersPage({
         createdAt: true,
       },
     }),
+    prisma.schoolRole.findMany({
+      where: { schoolId: scope.schoolId },
+      orderBy: [{ isSystem: "desc" }, { name: "asc" }],
+      select: { id: true, name: true, description: true, isSystem: true },
+    }),
   ]);
 
   const rows: AdminUserRow[] = users.map((u) => ({
@@ -89,6 +105,8 @@ export default async function AdminUsersPage({
     name: u.name,
     email: u.email,
     role: u.role,
+    schoolRoleId: u.schoolRoleId ?? null,
+    schoolRoleName: u.schoolRole?.name ?? null,
     className: u.classLevel?.name ?? null,
     isActive: u.isActive,
     subjectIds: u.assignedSubjects.map((a) => a.subject.id),
@@ -106,6 +124,7 @@ export default async function AdminUsersPage({
       users={rows}
       classes={classes.map((c) => ({ id: c.id, name: c.name }))}
       subjects={subjectOptions}
+      schoolRoles={schoolRoles}
       schoolName={school?.name ?? "School"}
       isAudit={scope.role === "SUPER_ADMIN"}
       auditSchoolId={scope.schoolId}

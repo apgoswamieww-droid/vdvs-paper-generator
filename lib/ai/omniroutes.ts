@@ -52,25 +52,25 @@ export function friendlyGatewayError(baseUrl: string, err: unknown): OmniRouteEr
     case "ECONNREFUSED":
       return new OmniRouteError(
         `The AI gateway is not running at ${omniRouteDisplayUrl()}. ` +
-          "Start the local OmniRoute service (it serves an OpenAI-compatible API on port 20128 by default), " +
-          "or point OMNIROUTES_BASE_URL at a reachable gateway, then try again."
+        "Start the local OmniRoute service (it serves an OpenAI-compatible API on port 20128 by default), " +
+        "or point OMNIROUTES_BASE_URL at a reachable gateway, then try again."
       );
     case "ENOTFOUND":
     case "EAI_AGAIN":
       return new OmniRouteError(
         `Could not resolve the AI gateway host configured in OMNIROUTES_BASE_URL (${baseUrl}). ` +
-          "Check the URL in .env and try again."
+        "Check the URL in .env and try again."
       );
     case "ECONNRESET":
     case "EPIPE":
       return new OmniRouteError(
         `The AI gateway at ${omniRouteDisplayUrl()} dropped the connection. ` +
-          "It may be restarting or overloaded — try again in a moment."
+        "It may be restarting or overloaded — try again in a moment."
       );
     default:
       return new OmniRouteError(
         `Could not reach the AI gateway at ${omniRouteDisplayUrl()}. ` +
-          `${err instanceof Error ? err.message : String(err)}`
+        `${err instanceof Error ? err.message : String(err)}`
       );
   }
 }

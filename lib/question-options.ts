@@ -14,10 +14,18 @@ export type MatchPair = { left: string; right: string };
 /** Reads MCQ choices from any of the shapes written over time. */
 export function parseMcqOptions(raw: unknown): McqChoice[] {
   if (!raw) return [];
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
   if (Array.isArray(raw)) return raw as McqChoice[];
-  if (typeof raw !== "object") return [];
-  const obj = raw as { kind?: string; choices?: unknown };
-  if (obj.kind === "mcq" && Array.isArray(obj.choices)) return obj.choices as McqChoice[];
+  if (typeof raw !== "object" || raw === null) return [];
+  const obj = raw as { kind?: string; choices?: unknown; options?: unknown };
+  if (Array.isArray(obj.choices)) return obj.choices as McqChoice[];
+  if (Array.isArray(obj.options)) return obj.options as McqChoice[];
   return [];
 }
 
@@ -260,4 +268,170 @@ export function mcqOptionsLayout(
     else cols = 1;
   }
   return Math.min(cols, freeText.length) as McqOptionsLayout;
+}
+
+// ------------------------------------------------------------
+//  Answer key resolution
+// ------------------------------------------------------------
+
+/**
+ * Normalizes text for loose comparison: strips math delimiters, LaTeX tags,
+ * punctuation, and extra whitespace.
+ */
+export function cleanForFuzzyMatch(text: string): string {
+  return String(text ?? "")
+    .normalize("NFKD")
+    .replace(/\$/g, "")
+    .replace(/\\(?:text|mathrm|mathbf|operatorname|frac|times|pm|cdot|left|right|Omega|omega)/gi, "")
+    .replace(/[\u00D7\u00B1\u03A9\u03C9]/g, "") // ×, ±, Ω, ω
+    .replace(/[^a-zA-Z0-9\u0A80-\u0AFF]/g, "")
+    .toLowerCase();
+}
+
+export type AnswerKeyGridItem = {
+  cellText: string;
+  fullAnswer: string;
+  isDescriptive: boolean;
+};
+
+/**
+ * Checks whether an answer is a descriptive sentence or complex formula
+ * that would wrap vertically and break a compact 10-column table cell.
+ */
+export function isDescriptiveAnswerKey(text: string): boolean {
+  if (!text) return false;
+  const s = String(text).trim();
+
+  // Single choice letter: A, B, C, D, (A), Option B, etc.
+  if (/^(?:option|choice|ans(?:wer)?)?[:\s]*[\(\[]?\s*([A-Da-d])\s*[\)\]\.\:\-]?$/i.test(s)) {
+    return false;
+  }
+  // Multiple choice letters like "A, B" or "A, C"
+  if (/^[A-Da-d](?:\s*,\s*[A-Da-d])+$/.test(s)) {
+    return false;
+  }
+  // True / False
+  if (/^(?:true|false|t|f)$/i.test(s)) {
+    return false;
+  }
+  // Short pure number (e.g. 42, -5, 3.14)
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(s) && s.length <= 6) {
+    return false;
+  }
+  // If it contains LaTeX math or equations (e.g. \frac, \times, \Omega, subscripts, fractions)
+  if (/\\(?:frac|times|pm|cdot|Omega|omega|sqrt|text|mathrm|left|right)|\$|\^|_/.test(s)) {
+    return true;
+  }
+  // If length > 8 or contains Gujarati / non-Latin characters or multi-word sentences
+  if (s.length > 8 || /\s{2,}/.test(s) || /[\u0A80-\u0AFF]/.test(s)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Resolves an answer key for the 10-column horizontal grid.
+ *
+ * If the question resolves to an MCQ option letter (e.g. "B") or short number,
+ * it returns `cellText = "B"` and `isDescriptive = false`.
+ *
+ * If the question has a descriptive / short-answer / theory answer (like full sentences
+ * or complex LaTeX formulas), it returns `cellText = "*"` and preserves the full text in
+ * `fullAnswer` with `isDescriptive = true` so the grid cell stays compact (1 character)
+ * while the full answer is legibly listed below the table.
+ */
+export function resolveAnswerKeyForGrid(
+  questionType: string,
+  optionsRaw: unknown,
+  answerKeyRaw: string | null | undefined
+): AnswerKeyGridItem {
+  if (!answerKeyRaw) return { cellText: "-", fullAnswer: "-", isDescriptive: false };
+  const raw = String(answerKeyRaw).trim();
+  if (!raw) return { cellText: "-", fullAnswer: "-", isDescriptive: false };
+
+  // 1. If already a clean single choice letter like "A", "B", "C", "D", "(A)", "B.", "Option C"
+  const simpleLetterMatch = raw.match(
+    /^(?:option|choice|ans(?:wer)?)?[:\s]*[\(\[]?\s*([A-Da-d])\s*[\)\]\.\:\-]?$/i
+  );
+  if (simpleLetterMatch) {
+    const letter = simpleLetterMatch[1].toUpperCase();
+    return { cellText: letter, fullAnswer: letter, isDescriptive: false };
+  }
+
+  // 2. For MCQs, resolve against the choices list
+  if (questionType === "MCQ") {
+    const choices = parseMcqOptions(optionsRaw);
+    if (choices.length > 0) {
+      // 1. Try standard correctMcqLabels (matches isCorrect, label, exact text, "(B) text")
+      const matched = correctMcqLabels(choices, raw);
+      if (matched.length > 0) {
+        const letters = matched.join(", ");
+        return { cellText: letters, fullAnswer: letters, isDescriptive: false };
+      }
+
+      // 2. Fuzzy match against choice text (handles unicode vs latex differences like \times vs ×, Ω vs \Omega)
+      const cleanRaw = cleanForFuzzyMatch(raw);
+      if (cleanRaw.length > 2) {
+        for (const choice of choices) {
+          const cleanChoice = cleanForFuzzyMatch(choice.text);
+          if (
+            cleanChoice.length > 2 &&
+            (cleanRaw === cleanChoice ||
+              cleanRaw.includes(cleanChoice) ||
+              cleanChoice.includes(cleanRaw))
+          ) {
+            const letter = choice.label.toUpperCase();
+            return { cellText: letter, fullAnswer: letter, isDescriptive: false };
+          }
+        }
+      }
+
+      // 3. Check if raw text starts with an option letter: e.g. "(B) સંતુલન..." or "B. સંતુલન..."
+      const leadingLetter = raw.match(/^[\(\[]?\s*([A-Da-d])\s*[\)\]\.\:\-\s]/);
+      if (
+        leadingLetter &&
+        choices.some((c) => c.label.toUpperCase() === leadingLetter[1].toUpperCase())
+      ) {
+        const letter = leadingLetter[1].toUpperCase();
+        return { cellText: letter, fullAnswer: letter, isDescriptive: false };
+      }
+    } else {
+      // No choices array stored, but question is MCQ: check if raw starts with an option letter
+      const leadingLetter = raw.match(/^[\(\[]?\s*([A-Da-d])\s*[\)\]\.\:\-\s]/);
+      if (leadingLetter) {
+        const letter = leadingLetter[1].toUpperCase();
+        return { cellText: letter, fullAnswer: letter, isDescriptive: false };
+      }
+    }
+  }
+
+  // 3. For numeric questions: convert or clean up
+  if (questionType === "NUMERIC") {
+    const num = parseNumericAnswer(raw);
+    if (num !== null) {
+      const str = String(num);
+      return { cellText: str, fullAnswer: str, isDescriptive: false };
+    }
+  }
+
+  // 4. If descriptive/long text (sentences, formulas, complex LaTeX), display "*" in grid cell
+  if (isDescriptiveAnswerKey(raw)) {
+    return { cellText: "*", fullAnswer: raw, isDescriptive: true };
+  }
+
+  // 5. Short fallback (length <= 8 and no math/newlines)
+  const shortText = raw.replace(/^\$+|\$+$/g, "").trim();
+  return { cellText: shortText || "-", fullAnswer: raw, isDescriptive: false };
+}
+
+/**
+ * Resolves an answer key string down to its concise display format (e.g. "A", "B", "C", "D"
+ * for MCQs, "*" for descriptive questions, or short number).
+ */
+export function resolveAnswerKeyDisplay(
+  questionType: string,
+  optionsRaw: unknown,
+  answerKeyRaw: string | null | undefined
+): string {
+  return resolveAnswerKeyForGrid(questionType, optionsRaw, answerKeyRaw).cellText;
 }

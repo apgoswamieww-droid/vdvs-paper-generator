@@ -14,7 +14,7 @@ import {
   deleteHeaderTemplate,
   saveHeaderTemplate,
   type HeaderTemplateDTO,
-} from "../../papers/actions";
+} from "./actions";
 import { HeaderBuilderCanvas } from "@/components/paper/header-builder-canvas";
 import {
   buildHeaderContext,

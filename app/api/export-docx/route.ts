@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/session";
 import { normalizePageConfig, pageDimensions, type PageConfig } from "@/lib/paper-page";
 import { imagePixelSize, type DocxImage } from "@/lib/docx";
 import { buildPaperDocx, type DocxLogo } from "@/lib/paper-docx";
-import { normalizeHeaderConfig } from "@/lib/paper-header";
+import { normalizeHeaderConfig, buildVidyadhishHeaderConfig } from "@/lib/paper-header";
 import { normalizeSetCount } from "@/lib/paper-sets";
 import {
   documentFileSuffix,
@@ -63,6 +63,7 @@ export async function POST(request: NextRequest) {
         totalMarks: true,
         duration: true,
         instructions: true,
+        headerConfig: true,
         pageConfig: true,
         createdAt: true,
         headerTemplate: { select: { config: true } },
@@ -116,8 +117,21 @@ export async function POST(request: NextRequest) {
     // Sets: the request may override the paper's own set count.
     const setCount = normalizeSetCount(rawSetCount ?? paper.setCount);
 
-    // Heading: the paper's chosen template wins, then the school default.
-    const headerConfig = paper.headerTemplate?.config ?? paper.school?.headerConfig ?? null;
+    // Heading: the paper's own headerConfig/vidyadhish wins, then chosen template, then school default.
+    const pageConfigObj = (paper.pageConfig && typeof paper.pageConfig === "object" ? paper.pageConfig : {}) as Record<string, unknown>;
+    const wizardState = (pageConfigObj.wizardState && typeof pageConfigObj.wizardState === "object" ? pageConfigObj.wizardState : undefined) as Record<string, unknown> | undefined;
+
+    let effectiveHeaderConfig = paper.headerConfig;
+    if (
+      !effectiveHeaderConfig &&
+      wizardState?.headerStyle === "vidyadhish" &&
+      wizardState.vidyadhishHeader &&
+      typeof wizardState.vidyadhishHeader === "object"
+    ) {
+      effectiveHeaderConfig = buildVidyadhishHeaderConfig(wizardState.vidyadhishHeader as any);
+    }
+
+    const headerConfig = effectiveHeaderConfig ?? paper.headerTemplate?.config ?? paper.school?.headerConfig ?? null;
 
     // Best-effort: embed the school logo, but only when the header shows one
     // (avoids fetching an image that would never be rendered).

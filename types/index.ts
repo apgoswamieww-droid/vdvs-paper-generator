@@ -42,6 +42,9 @@ export interface SessionUser {
   role: UserRole;
   schoolId: string;
   avatarUrl?: string | null;
+  schoolRoleId?: string | null;
+  roleName?: string | null;
+  permissions?: string[];
 }
 
 // ============================================================

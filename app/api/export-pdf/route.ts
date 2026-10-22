@@ -5,6 +5,7 @@ import prisma from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import {
   buildHeaderContext,
+  buildVidyadhishHeaderConfig,
   headerConfigToHTML,
   normalizeHeaderConfig,
   type HeaderConfig,
@@ -21,6 +22,9 @@ import {
   mcqOptionsLayout,
   parseMcqLayout,
   parseMcqOptions,
+  parseNumericAnswer,
+  resolveAnswerKeyDisplay,
+  resolveAnswerKeyForGrid,
 } from "@/lib/question-options";
 import {
   documentFileSuffix,
@@ -62,6 +66,7 @@ export async function POST(request: NextRequest) {
       pageOverrides,
       documentType: rawDocumentType,
       setCount: rawSetCount,
+      setIndex: rawSetIndex,
     } = body;
     const documentType: PaperDocumentType = isPaperDocumentType(rawDocumentType)
       ? rawDocumentType
@@ -83,9 +88,11 @@ export async function POST(request: NextRequest) {
         duration: true,
         instructions: true,
         schoolHeader: true,
+        headerConfig: true,
         watermarkText: true,
         pageConfig: true,
         createdAt: true,
+        schoolId: true,
         headerTemplate: { select: { config: true } },
         subject: {
           select: {
@@ -136,18 +143,41 @@ export async function POST(request: NextRequest) {
     // Page setup: the paper's saved config, optionally overridden for this export.
     const pageConfig = normalizePageConfig(pageOverrides ?? paper.pageConfig);
 
-    // Sets: the request may override the paper's own set count (e.g. export
-    // a single set while the paper is configured for four).
-    const setCount = normalizeSetCount(rawSetCount ?? paper.setCount);
+    // If paper has no headerTemplate and school has no headerConfig, resolve the school's default template
+    if (!paper.headerTemplate?.config && !paper.school?.headerConfig && paper.schoolId) {
+      const fallbackTmpl = await prisma.headerTemplate.findFirst({
+        where: { schoolId: paper.schoolId },
+        orderBy: [{ kind: "asc" }, { updatedAt: "desc" }],
+        select: { config: true },
+      });
+      if (fallbackTmpl?.config) {
+        paper.headerTemplate = { config: fallbackTmpl.config };
+      }
+    }
 
-    // Build the HTML for the requested document kind
-    const html = buildExportHTML(paper, includeAnswerKey, pageConfig, documentType, setCount);
+    const hasSpecificSet =
+      typeof rawSetIndex === "number" && !isNaN(rawSetIndex) && rawSetIndex >= 0;
+
+    let html: string;
+    let setsSuffix = "";
+
+    if (hasSpecificSet) {
+      const setIdx = Number(rawSetIndex);
+      const setPaper = setIdx === 0 ? paper : applySetTransform(paper, setIdx, paper.id);
+      html = buildPaperHTML(setPaper, includeAnswerKey, pageConfig, documentType, setLabel(setIdx));
+      setsSuffix = `_set_${setLabel(setIdx)}`;
+    } else {
+      // Sets: the request may override the paper's own set count (e.g. export
+      // a single set while the paper is configured for four).
+      const setCount = normalizeSetCount(rawSetCount ?? paper.setCount);
+      html = buildExportHTML(paper, includeAnswerKey, pageConfig, documentType, setCount);
+      setsSuffix = setCount > 1 ? "_all_sets" : "";
+    }
 
     // Generate PDF with Puppeteer
     const pdfBuffer = await generatePDF(html, pageConfig, documentType);
 
     const baseName = paper.title.replace(/[^a-zA-Z0-9]/g, "_") || "paper";
-    const setsSuffix = setCount > 1 ? "_all_sets" : "";
 
     return new Response(new Uint8Array(pdfBuffer), {
       status: 200,
@@ -170,7 +200,7 @@ export async function POST(request: NextRequest) {
 // ============================================================
 
 /** The paper shape every document kind renders from (see the POST select). */
-type PaperForExport = {
+export type PaperForExport = {
   id: string;
   title: string;
   setCount: number;
@@ -181,7 +211,9 @@ type PaperForExport = {
   schoolHeader: string | null;
   watermarkText: string | null;
   pageConfig: unknown;
+  headerConfig?: unknown;
   createdAt: Date;
+  schoolId?: string;
   /** Selected heading template (wins over the school default header). */
   headerTemplate: { config: unknown } | null;
   subject: { name: string; classLevel: { name: string } | null } | null;
@@ -269,7 +301,7 @@ function pageFragment(doc: string): string {
   return end < 0 ? tail : tail.slice(0, end + "</div>".length);
 }
 
-function buildPaperHTML(
+export function buildPaperHTML(
   paper: PaperForExport,
   includeAnswerKey: boolean,
   pageConfig: PageConfig,
@@ -281,8 +313,6 @@ function buildPaperHTML(
 
   let sectionsHTML = "";
 
-  // Answers collected for a trailing answer-key page.
-  const answerKeyBlocks: string[] = [];
 
   // Continuous numbering across sections — the paper, answer key, solution and
   // OMR sheet must all label the same question with the same number (the
@@ -322,7 +352,9 @@ function buildPaperHTML(
       }
 
       let answerHTML = "";
-      if (includeAnswerKey && !pageConfig.answerKeyOnNewPage && q.answerKey) {
+      // Question paper (student exam copy) never prints inline answers or explanations under questions.
+      // Inline answers & explanations belong exclusively to the Solution document.
+      if (documentType !== "paper" && includeAnswerKey && !pageConfig.answerKeyOnNewPage && q.answerKey) {
         answerHTML = `
           <div class="answer-key">
             <strong>Answer:</strong> ${renderKaTeX(q.answerKey)}
@@ -331,7 +363,7 @@ function buildPaperHTML(
       }
 
       let explanationHTML = "";
-      if (includeAnswerKey && !pageConfig.answerKeyOnNewPage && q.explanation) {
+      if (documentType !== "paper" && includeAnswerKey && !pageConfig.answerKeyOnNewPage && q.explanation) {
         explanationHTML = `
           <div class="explanation">
             <strong>Explanation:</strong> ${renderKaTeX(q.explanation)}
@@ -353,33 +385,7 @@ function buildPaperHTML(
       `;
     }
 
-    // Separate answer-key page — collected here, appended after all sections.
-    if (includeAnswerKey && pageConfig.answerKeyOnNewPage) {
-      const sectionAnswers = section.questions
-        .map((sq, i) => {
-          const q = sq.question;
-          if (!q.answerKey && !q.explanation) return "";
-          return `
-            <div class="ak-item">
-              <span class="question-number">${sectionNumbers[i]}.</span>
-              <div class="ak-body">
-                ${q.answerKey ? `<div class="answer-key"><strong>Answer:</strong> ${renderKaTeX(q.answerKey)}</div>` : ""}
-                ${q.explanation ? `<div class="explanation"><strong>Explanation:</strong> ${renderKaTeX(q.explanation)}</div>` : ""}
-              </div>
-            </div>
-          `;
-        })
-        .join("");
 
-      if (sectionAnswers) {
-        answerKeyBlocks.push(`
-          <div class="section">
-            <div class="section-header"><h3>${escapeHTML(section.title)}</h3></div>
-            ${sectionAnswers}
-          </div>
-        `);
-      }
-    }
 
     sectionsHTML += `
       <div class="section">
@@ -399,17 +405,18 @@ function buildPaperHTML(
 
   // Header: the school's reusable header design (canvas or rows) is the single
   // source of truth for every paper. Fall back to the legacy schoolHeader text,
-  // then to the plain school name. The canvas/rows builders include their own
-  // wrapper, so the body renders `header` verbatim.
+  const pageConfigObj = (paper.pageConfig && typeof paper.pageConfig === "object" ? paper.pageConfig : {}) as Record<string, unknown>;
+  const wizardState = (pageConfigObj.wizardState && typeof pageConfigObj.wizardState === "object" ? pageConfigObj.wizardState : undefined) as Record<string, unknown> | undefined;
+
   const ctx = buildHeaderContext({
     paperTitle: paper.title,
     date: paper.createdAt,
-    className: paper.subject?.classLevel?.name ?? "",
+    className: (wizardState?.vidyadhishHeader as any)?.className || paper.subject?.classLevel?.name || "",
     subjectName: paper.subject?.name ?? "",
     totalMarks: paper.totalMarks,
     duration: paper.duration,
     school: {
-      name: paper.school?.name ?? "",
+      name: (wizardState?.vidyadhishHeader as any)?.schoolName || paper.school?.name || "",
       logoUrl: paper.school?.logoUrl ?? null,
       address: paper.school?.address ?? null,
       phone: paper.school?.phone ?? null,
@@ -423,9 +430,24 @@ function buildPaperHTML(
   // push the bubble grid off the sheet.
   let header = "";
   if (documentType !== "omr") {
-    // The paper's chosen heading template wins; the school's default header
-    // (canvas or rows) remains the fallback for papers with no template.
+    // 1. If the paper has an explicit headerConfig (e.g. Vidyadhish Grid Table saved from Step 5),
+    // or if the wizard history records vidyadhishHeader, construct/use that canvas layout first!
+    let effectiveHeaderConfig = paper.headerConfig;
+    if (
+      !effectiveHeaderConfig &&
+      wizardState?.headerStyle === "vidyadhish" &&
+      wizardState.vidyadhishHeader &&
+      typeof wizardState.vidyadhishHeader === "object"
+    ) {
+      effectiveHeaderConfig = buildVidyadhishHeaderConfig(wizardState.vidyadhishHeader as any);
+    }
+
+    // Candidate hierarchy:
+    // 1) Paper's own headerConfig (customized in wizard, e.g. Vidyadhish Grid Table)
+    // 2) Heading template linked to paper
+    // 3) School profile default headerConfig
     const candidates: unknown[] = [
+      effectiveHeaderConfig,
       paper.headerTemplate?.config,
       paper.school?.headerConfig,
     ].filter((c): c is unknown => Boolean(c));
@@ -484,10 +506,9 @@ function buildPaperHTML(
     ${pageConfig.columns === 2 ? `<div class="question-columns">${sectionsHTML}</div>` : sectionsHTML}
 
     <!-- Answer key (own page) -->
-    ${answerKeyBlocks.length > 0 ? `
+    ${includeAnswerKey && pageConfig.answerKeyOnNewPage ? `
       <section class="answer-key-page">
-        <div class="paper-title"><h1>Answer Key</h1></div>
-        ${answerKeyBlocks.join("")}
+        ${buildAnswerKeyBody(paper)}
       </section>
     ` : ""}
   `;
@@ -613,12 +634,14 @@ function buildPaperHTML(
 
     /* Instructions */
     .instructions-box {
-      border: 1px solid #ccc;
-      background: #f9f9f9;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
       padding: 10px 14px;
-      border-radius: 4px;
-      font-size: 10pt;
-      margin-bottom: 20px;
+      border-radius: 6px;
+      font-size: 9.5pt;
+      line-height: 1.5;
+      white-space: pre-line;
+      margin-bottom: 16px;
     }
 
     .instructions-box .label {
@@ -693,6 +716,8 @@ function buildPaperHTML(
       flex: 1;
       font-size: 11pt;
       line-height: 1.5;
+      overflow-wrap: break-word;
+      word-break: break-word;
     }
 
     /* MCQ Options — grid columns are content-driven:
@@ -727,9 +752,10 @@ function buildPaperHTML(
        header, instructions and answer-key pages stay full width. */
     .question-columns {
       column-count: 2;
-      column-gap: 8mm;
+      column-gap: 6mm;
       column-rule: 1px solid #1a1a1a;
       column-fill: balance;
+      width: 100%;
     }
 
     .question-columns .section {
@@ -830,57 +856,145 @@ function buildPaperHTML(
       flex: 1;
     }
 
-    /* Standalone answer key — compact "1 - A" grid for short keys (5 per
-       row), one bordered row per question otherwise. The container skips
-       its bottom border so the last row's cell borders form the edge. */
-    .ak-grid {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      border: 1px solid #94a3b8;
-      border-bottom: none;
-      border-radius: 3px;
-      overflow: hidden;
-      break-inside: avoid;
-      page-break-inside: avoid;
+    /* Standalone Answer Key — Black & White Table Format */
+
+    .ak-section {
+      margin-bottom: 16px;
     }
 
-    .ak-cell {
+    .ak-section-header {
+      font-size: 11pt;
+      font-weight: 700;
+      color: #000;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 0 6px 0;
+      border-bottom: 2px solid #000;
+      margin-bottom: 10px;
       display: flex;
-      gap: 4px;
-      align-items: baseline;
-      padding: 5px 8px;
-      font-size: 10.5pt;
-      border-right: 1px solid #cbd5e1;
-      border-bottom: 1px solid #94a3b8;
+      justify-content: space-between;
+      align-items: center;
+      break-after: avoid;
+      page-break-after: avoid;
     }
 
-    .ak-cell:nth-child(5n) {
-      border-right: none;
+    .ak-section-title {
+      font-weight: 800;
     }
 
-    .ak-list {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 6px;
-    }
-
-    .ak-row {
-      display: flex;
-      gap: 6px;
-      align-items: baseline;
-      font-size: 10.5pt;
-      padding: 5px 8px;
-      border: 1px solid #e2e8f0;
-      border-radius: 3px;
-      background: #f8fafc;
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
-
-    .ak-num {
+    .ak-section-count {
+      font-size: 9pt;
       font-weight: 600;
-      color: #0f172a;
+      color: #333;
+    }
+
+    .ak-single-block {
+      margin-top: 10px;
+      margin-bottom: 16px;
+    }
+
+    .ak-bw-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+      table-layout: fixed;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .ak-bw-table th,
+    .ak-bw-table td {
+      border: 1px solid #000;
+      text-align: center;
+      vertical-align: middle;
+      padding: 6px 2px;
+      line-height: 1.2;
+    }
+
+    .ak-bw-table tr.ak-qrow th {
+      background-color: #f2f2f2;
+      color: #000;
+      font-size: 9.5pt;
+      font-weight: 700;
+    }
+
+    .ak-bw-table tr.ak-arow td {
+      background-color: #ffffff;
+      color: #000;
+      font-size: 11pt;
+      font-weight: 800;
+      word-break: break-word;
+      overflow-wrap: break-word;
+    }
+
+    .ak-bw-table .ak-lead-cell {
+      width: 60px;
+      min-width: 60px;
+      max-width: 60px;
+      background-color: #e5e5e5 !important;
+      font-size: 9pt;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .ak-bw-table .ak-empty-cell {
+      background-color: #fafafa !important;
+      color: transparent !important;
+    }
+
+    /* Descriptive / Short Answers section below the compact horizontal table */
+    .ak-descriptive-section {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1.5px solid #000;
+      break-inside: auto;
+      page-break-inside: auto;
+    }
+
+    .ak-descriptive-header {
+      font-size: 11pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #000;
+      margin-bottom: 4px;
+    }
+
+    .ak-descriptive-note {
+      font-size: 8.5pt;
+      font-style: italic;
+      color: #555;
+      margin-bottom: 10px;
+    }
+
+    .ak-descriptive-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ak-descriptive-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 10pt;
+      line-height: 1.45;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .ak-desc-qnum {
+      font-weight: 800;
+      min-width: 45px;
       flex-shrink: 0;
+      color: #000;
+    }
+
+    .ak-desc-ans {
+      flex: 1;
+      color: #111;
     }
 
     /* Standalone documents (answer key / solution) — a caption under the
@@ -905,7 +1019,8 @@ function buildPaperHTML(
     }
 
     .katex {
-      font-size: 1em;
+      font-size: 0.95em;
+      max-width: 100%;
     }
 
     /* Footer */
@@ -927,6 +1042,7 @@ function buildPaperHTML(
   </style>
 </head>
 <body>
+  ${pageConfig.showBorder ? `<div class="page-border"></div>` : ""}
   ${watermark ? `<div class="watermark">${escapeHTML(watermark)}</div>` : ""}
 
   <div class="page">
@@ -936,14 +1052,6 @@ function buildPaperHTML(
     ${setBadgeHTML}
 
     ${contentHTML}
-
-    <!-- Footer -->
-    <div class="page-footer">
-      <span>${title}${documentLabel ? ` — ${documentLabel}` : ""}${
-        setBadge ? ` — Set ${setBadge}` : ""
-      }</span>
-      <span>Generated by PaperGen</span>
-    </div>
   </div>
 </body>
 </html>`;
@@ -956,61 +1064,187 @@ function buildPaperHTML(
 //  share the paper's stylesheet, so the section headings and the
 //  answer/solution blocks look identical to the in-paper key.
 //  Questions keep the same per-section numbering as the paper.
-// ============================================================
+export { resolveAnswerKeyDisplay, resolveAnswerKeyForGrid };
+
 
 /**
- * The body of the standalone answer-key PDF. Sections whose answers are all
- * short (typical MCQ keys) render as a compact "1 - A   2 - B" grid, five
- * per row; longer answers fall back to one row per question.
- * Explanations are not part of the answer key — they belong to the solution.
+ * Renders an array of answered items into clean, black & white horizontal tables
+ * (10 questions per horizontal strip: Q. No. row + Ans. row).
  */
-function buildAnswerKeyBody(paper: PaperForExport): string {
-  const blocks: string[] = [];
-  const isShort = (value: string) =>
-    value.trim().length > 0 && value.trim().length <= 12 && !value.includes("\n");
+export function renderHorizontalAnswerKeyTable(items: { number: number; answer: string }[]): string {
+  if (items.length === 0) return "";
 
+  const CHUNK_SIZE = 10;
+  const tables: string[] = [];
+
+  for (let i = 0; i < items.length; i += CHUNK_SIZE) {
+    const chunk = items.slice(i, i + CHUNK_SIZE);
+    const paddingCount = CHUNK_SIZE - chunk.length;
+
+    const qCells = chunk.map((c) => `<th>${c.number}</th>`).join("");
+    const emptyQCells = Array.from({ length: paddingCount })
+      .map(() => `<th class="ak-empty-cell">&nbsp;</th>`)
+      .join("");
+
+    const aCells = chunk
+      .map((c) => `<td><strong>${renderKaTeX(c.answer)}</strong></td>`)
+      .join("");
+    const emptyACells = Array.from({ length: paddingCount })
+      .map(() => `<td class="ak-empty-cell">&nbsp;</td>`)
+      .join("");
+
+    tables.push(`
+      <table class="ak-bw-table">
+        <colgroup>
+          <col style="width: 60px;">
+          <col><col><col><col><col><col><col><col><col><col>
+        </colgroup>
+        <tbody>
+          <tr class="ak-qrow">
+            <th class="ak-lead-cell">Q. No.</th>
+            ${qCells}
+            ${emptyQCells}
+          </tr>
+          <tr class="ak-arow">
+            <th class="ak-lead-cell">Ans.</th>
+            ${aCells}
+            ${emptyACells}
+          </tr>
+        </tbody>
+      </table>
+    `);
+  }
+
+  return tables.join("");
+}
+
+/**
+ * Renders a clean descriptive answers section for questions whose answers
+ * are too long for the compact horizontal table cells.
+ */
+function renderDescriptiveAnswersBlock(items: { number: number; fullAnswer: string }[]): string {
+  if (items.length === 0) return "";
+  return `
+    <div class="ak-descriptive-section">
+      <div class="ak-descriptive-header">Descriptive / Short Answers</div>
+      <div class="ak-descriptive-note">* For questions marked with an asterisk (*) in the table above:</div>
+      <div class="ak-descriptive-list">
+        ${items
+          .map(
+            (d) => `
+          <div class="ak-descriptive-item">
+            <span class="ak-desc-qnum">Q. ${d.number}:</span>
+            <span class="ak-desc-ans">${renderKaTeX(d.fullAnswer)}</span>
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * The body of the standalone answer-key PDF.
+ * If sections are available (multiple sections):
+ *   Renders section-wise with clean section headers and horizontal black-and-white tables.
+ * If sections are not available (single section / no sections):
+ *   Renders all questions in a single clean horizontal black-and-white table format without redundant headers.
+ * Questions with long/descriptive answers display a compact "*" in the grid cell, with full answers
+ * rendered legibly with KaTeX in a dedicated section below the table.
+ */
+export function buildAnswerKeyBody(paper: PaperForExport): string {
   // Continuous numbering across sections, matching the paper body.
   let questionNumber = 0;
+  const sectionsWithAnswers = paper.sections.filter((s) =>
+    s.questions.some((sq) => Boolean(sq.question.answerKey))
+  );
+  const hasMultipleSections = sectionsWithAnswers.length > 1;
 
-  for (const section of paper.sections) {
-    const answered = section.questions
-      .map((sq) => ({ number: ++questionNumber, answer: sq.question.answerKey }))
-      .filter((e): e is { number: number; answer: string } => Boolean(e.answer));
+  if (hasMultipleSections) {
+    const sectionBlocks: string[] = [];
 
-    if (answered.length === 0) continue;
+    for (const section of paper.sections) {
+      const gridItems: { number: number; answer: string }[] = [];
+      const descriptiveItems: { number: number; fullAnswer: string }[] = [];
 
-    // Compact "1 - A" grid when every key in the section is short.
-    const body = answered.every((e) => isShort(e.answer))
-      ? `<div class="ak-grid">${answered
-          .map(
-            (e) =>
-              `<div class="ak-cell"><span class="ak-num">${e.number} -</span> ${renderKaTeX(e.answer)}</div>`
-          )
-          .join("")}</div>`
-      : `<div class="ak-list">${answered
-          .map(
-            (e) =>
-              `<div class="ak-row"><span class="ak-num">${e.number} -</span> ${renderKaTeX(e.answer)}</div>`
-          )
-          .join("")}</div>`;
+      for (const sq of section.questions) {
+        questionNumber++;
+        const res = resolveAnswerKeyForGrid(
+          sq.question.questionType,
+          sq.question.options,
+          sq.question.answerKey
+        );
+        if (res.cellText && res.cellText !== "-") {
+          gridItems.push({ number: questionNumber, answer: res.cellText });
+          if (res.isDescriptive) {
+            descriptiveItems.push({ number: questionNumber, fullAnswer: res.fullAnswer });
+          }
+        }
+      }
 
-    blocks.push(`
-        <div class="section">
-          <div class="section-header"><h3>${escapeHTML(section.title)}</h3></div>
-          ${body}
+      if (gridItems.length === 0) continue;
+
+      sectionBlocks.push(`
+        <div class="ak-section">
+          <div class="ak-section-header">
+            <span class="ak-section-title">${escapeHTML(section.title)}</span>
+            <span class="ak-section-count">(${gridItems.length} Questions)</span>
+          </div>
+          ${renderHorizontalAnswerKeyTable(gridItems)}
+          ${renderDescriptiveAnswersBlock(descriptiveItems)}
         </div>
       `);
+    }
+
+    return `
+      <div class="paper-title">
+        <h1>Answer Key</h1>
+        <div class="doc-subtitle">${escapeHTML(paper.title)}${
+          paper.subject?.name ? ` &bull; ${escapeHTML(paper.subject.name)}` : ""
+        }</div>
+      </div>
+      ${
+        sectionBlocks.length > 0
+          ? sectionBlocks.join("")
+          : `<p class="doc-empty">No answer keys have been added to this paper yet.</p>`
+      }
+    `;
+  }
+
+  // Sections NOT available: single section or no section division.
+  // Render a simple, clean horizontal table for all questions.
+  const allGridItems: { number: number; answer: string }[] = [];
+  const allDescriptiveItems: { number: number; fullAnswer: string }[] = [];
+
+  for (const section of paper.sections) {
+    for (const sq of section.questions) {
+      questionNumber++;
+      const res = resolveAnswerKeyForGrid(
+        sq.question.questionType,
+        sq.question.options,
+        sq.question.answerKey
+      );
+      if (res.cellText && res.cellText !== "-") {
+        allGridItems.push({ number: questionNumber, answer: res.cellText });
+        if (res.isDescriptive) {
+          allDescriptiveItems.push({ number: questionNumber, fullAnswer: res.fullAnswer });
+        }
+      }
+    }
   }
 
   return `
     <div class="paper-title">
       <h1>Answer Key</h1>
-      <div class="doc-subtitle">${escapeHTML(paper.title)}</div>
+      <div class="doc-subtitle">${escapeHTML(paper.title)}${
+        paper.subject?.name ? ` &bull; ${escapeHTML(paper.subject.name)}` : ""
+      }</div>
     </div>
     ${
-      blocks.length > 0
-        ? blocks.join("")
-        : `<p class="doc-empty">No answers have been added to this paper yet.</p>`
+      allGridItems.length > 0
+        ? `<div class="ak-single-block">${renderHorizontalAnswerKeyTable(allGridItems)}${renderDescriptiveAnswersBlock(allDescriptiveItems)}</div>`
+        : `<p class="doc-empty">No answer keys have been added to this paper yet.</p>`
     }
   `;
 }
@@ -1518,18 +1752,20 @@ async function generatePDF(
       `<svg viewBox="0 0 10 10" preserveAspectRatio="none" style="position:absolute;${edge}:0;left:0;width:${size}mm;height:${size}mm;"><rect width="10" height="10" fill="#000"/></svg>` +
       `<svg viewBox="0 0 10 10" preserveAspectRatio="none" style="position:absolute;${edge}:0;right:0;width:${size}mm;height:${size}mm;"><rect width="10" height="10" fill="#000"/></svg>`;
 
+    const customFooterText = escapeHTML(String((pageConfig as any).customFooter || ""));
+
     const footerTemplate = isOmr
       ? `<div style="position:relative;width:100%;font-size:8pt;color:#999;padding:0 ${Math.max(margins.right, 8)}mm 0 ${Math.max(margins.left, 8)}mm;display:flex;justify-content:space-between;">` +
         cornerMarks(markSize(margins.bottom), "bottom") +
-        `<span></span>` +
+        `<span>${customFooterText}</span>` +
         (pageConfig.showPageNumbers
           ? `<span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>`
           : "") +
         `</div>`
       : `
-        <div style="width: 100%; font-size: 8pt; color: #999; padding: 0 ${pageConfig.margins.left}mm; display: flex; justify-content: space-between;">
-          <span></span>
-          <span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>
+        <div style="width: 100%; font-size: 8.5pt; color: #555; padding: 0 ${pageConfig.margins.left}mm; display: flex; justify-content: space-between; font-family: 'Nunito', sans-serif;">
+          <span style="font-weight: 600;">${customFooterText}</span>
+          ${pageConfig.showPageNumbers ? `<span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>` : `<span></span>`}
         </div>
       `;
 
@@ -1543,7 +1779,7 @@ async function generatePDF(
         bottom: `${margins.bottom}mm`,
         left: `${margins.left}mm`,
       },
-      displayHeaderFooter: isOmr || pageConfig.showPageNumbers,
+      displayHeaderFooter: isOmr || pageConfig.showPageNumbers || Boolean(customFooterText),
       headerTemplate: isOmr
         ? `<div style="position:relative;width:100%;font-size:0;">${cornerMarks(markSize(margins.top), "top")}</div>`
         : `<div></div>`,

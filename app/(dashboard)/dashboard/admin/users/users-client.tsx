@@ -48,7 +48,7 @@ import {
 import { formatDateISO } from "@/lib/utils";
 import { createUser, deleteUser, resetUserPassword, updateUser } from "./actions";
 import { ImportStudentsDialog } from "./import-students-dialog";
-import type { AdminUserRow, SubjectOption } from "./page";
+import type { AdminUserRow, SubjectOption, SchoolRoleOption } from "./page";
 
 type ClassOption = { id: string; name: string };
 
@@ -84,6 +84,7 @@ const EMPTY_FORM = {
   password: "",
   role: "STUDENT",
   classLevelId: "",
+  schoolRoleId: "",
   subjectIds: [] as string[],
 };
 
@@ -157,6 +158,7 @@ export function UsersClient({
   users,
   classes,
   subjects,
+  schoolRoles = [],
   schoolName,
   isAudit,
   auditSchoolId,
@@ -165,6 +167,7 @@ export function UsersClient({
   users: AdminUserRow[];
   classes: ClassOption[];
   subjects: SubjectOption[];
+  schoolRoles?: SchoolRoleOption[];
   schoolName: string;
   isAudit: boolean;
   auditSchoolId: string;
@@ -228,6 +231,7 @@ export function UsersClient({
       password: form.password,
       role: form.role,
       classLevelId: form.role === "STUDENT" ? form.classLevelId || null : null,
+      schoolRoleId: form.role === "TEACHER" ? form.schoolRoleId || null : null,
       subjectIds: form.role === "TEACHER" ? form.subjectIds : [],
       schoolId: isAudit ? auditSchoolId : undefined,
     });
@@ -250,6 +254,7 @@ export function UsersClient({
       password: "",
       role: u.role,
       classLevelId: classes.find((c) => c.name === u.className)?.id ?? "",
+      schoolRoleId: u.schoolRoleId ?? "",
       subjectIds: u.subjectIds,
     });
     setEditOpen(true);
@@ -265,6 +270,7 @@ export function UsersClient({
       email: editForm.email,
       role: editForm.role,
       classLevelId: editForm.role === "STUDENT" ? editForm.classLevelId || null : null,
+      schoolRoleId: editForm.role === "TEACHER" ? editForm.schoolRoleId || null : null,
       subjectIds: editForm.role === "TEACHER" ? editForm.subjectIds : [],
       schoolId: isAudit ? auditSchoolId : undefined,
     });
@@ -436,7 +442,14 @@ export function UsersClient({
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{u.email}</TableCell>
                     <TableCell>
-                      <RolePill role={u.role} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <RolePill role={u.role} />
+                        {u.schoolRoleName && (
+                          <Badge variant="outline" className="text-[10px] font-normal border-primary/30 text-primary bg-primary/5">
+                            {u.schoolRoleName}
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {u.role === "STUDENT"
@@ -580,17 +593,54 @@ export function UsersClient({
               </div>
             </div>
             {form.role === "TEACHER" && (
-              <div className="space-y-1.5">
-                <Label>Subjects to teach</Label>
-                <SubjectPicker
-                  options={subjects}
-                  value={form.subjectIds}
-                  onChange={(ids) => setForm({ ...form, subjectIds: ids })}
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Teachers see only question-bank questions in these subjects.
-                </p>
-              </div>
+              <>
+                <div className="space-y-1.5">
+                  <Label>Staff Role (Granular Permissions)</Label>
+                  <Select
+                    items={[
+                      { value: "STANDARD", label: "Default Teacher (Standard)" },
+                      ...schoolRoles.map((r) => ({
+                        value: r.id,
+                        label: `${r.name}${r.isSystem ? " (Preset)" : " (Custom)"}`,
+                      })),
+                    ]}
+                    value={form.schoolRoleId || "STANDARD"}
+                    onValueChange={(v) =>
+                      setForm({
+                        ...form,
+                        schoolRoleId: typeof v === "string" && v !== "STANDARD" ? v : "",
+                      })
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Default Teacher (Standard)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="STANDARD">Default Teacher (Standard)</SelectItem>
+                      {schoolRoles.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.name} {r.isSystem ? "(Preset)" : "(Custom)"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground">
+                    Custom roles (Exam In-Charge, Paper Setter, HOD, etc.) grant specific permissions.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Subjects to teach</Label>
+                  <SubjectPicker
+                    options={subjects}
+                    value={form.subjectIds}
+                    onChange={(ids) => setForm({ ...form, subjectIds: ids })}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Teachers see only question-bank questions in these subjects.
+                  </p>
+                </div>
+              </>
             )}
             {form.role === "STUDENT" && (
               <div className="space-y-1.5">
@@ -661,17 +711,54 @@ export function UsersClient({
               </Select>
             </div>
             {editForm.role === "TEACHER" && (
-              <div className="space-y-1.5">
-                <Label>Subjects to teach</Label>
-                <SubjectPicker
-                  options={subjects}
-                  value={editForm.subjectIds}
-                  onChange={(ids) => setEditForm({ ...editForm, subjectIds: ids })}
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Teachers see only question-bank questions in these subjects.
-                </p>
-              </div>
+              <>
+                <div className="space-y-1.5">
+                  <Label>Staff Role (Granular Permissions)</Label>
+                  <Select
+                    items={[
+                      { value: "STANDARD", label: "Default Teacher (Standard)" },
+                      ...schoolRoles.map((r) => ({
+                        value: r.id,
+                        label: `${r.name}${r.isSystem ? " (Preset)" : " (Custom)"}`,
+                      })),
+                    ]}
+                    value={editForm.schoolRoleId || "STANDARD"}
+                    onValueChange={(v) =>
+                      setEditForm({
+                        ...editForm,
+                        schoolRoleId: typeof v === "string" && v !== "STANDARD" ? v : "",
+                      })
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Default Teacher (Standard)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="STANDARD">Default Teacher (Standard)</SelectItem>
+                      {schoolRoles.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.name} {r.isSystem ? "(Preset)" : "(Custom)"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground">
+                    Custom roles (Exam In-Charge, Paper Setter, HOD, etc.) grant specific permissions.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Subjects to teach</Label>
+                  <SubjectPicker
+                    options={subjects}
+                    value={editForm.subjectIds}
+                    onChange={(ids) => setEditForm({ ...editForm, subjectIds: ids })}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Teachers see only question-bank questions in these subjects.
+                  </p>
+                </div>
+              </>
             )}
             {editForm.role === "STUDENT" && (
               <div className="space-y-1.5">

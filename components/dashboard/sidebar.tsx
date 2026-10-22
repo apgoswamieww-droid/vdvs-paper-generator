@@ -24,6 +24,7 @@ import {
   Award,
   Sparkles,
   Smartphone,
+  ShieldCheck,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -55,6 +56,7 @@ const STUDENT_ITEMS = [
 const SCHOOL_ADMIN_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Users & Staff", href: "/dashboard/admin/users", icon: Users },
+  { label: "Roles & Permissions", href: "/dashboard/admin/roles", icon: ShieldCheck },
   { label: "Classes & Sections", href: "/dashboard/admin/classes", icon: GraduationCap },
   // AI Generator option hidden as requested:
   // { label: "AI Generator", href: "/dashboard/admin/ai-generator", icon: Sparkles },

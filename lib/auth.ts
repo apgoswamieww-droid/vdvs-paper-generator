@@ -37,6 +37,9 @@ const {
 
         const user = await prisma.user.findUnique({
           where: { email: credentials.email as string },
+          include: {
+            schoolRole: { select: { id: true, name: true, permissions: true } },
+          },
         });
 
         if (!user || !user.isActive || !user.passwordHash) return null;
@@ -55,6 +58,9 @@ const {
           schoolId: user.schoolId,
           // Bulk-imported students must set their own password first.
           mustChangePassword: user.mustChangePassword,
+          schoolRoleId: user.schoolRoleId,
+          roleName: user.schoolRole?.name ?? null,
+          permissions: user.schoolRole?.permissions ?? [],
         };
       },
     }),
@@ -65,18 +71,34 @@ const {
         role?: string | null;
         schoolId?: string | null;
         mustChangePassword?: boolean | null;
+        schoolRoleId?: string | null;
+        roleName?: string | null;
+        permissions?: string[] | null;
       } | null;
       if (extra?.role) token.role = extra.role;
       if (extra?.schoolId) token.schoolId = extra.schoolId;
       if (extra && typeof extra.mustChangePassword === "boolean") {
         token.mustChangePassword = extra.mustChangePassword;
       }
+      if (extra?.schoolRoleId !== undefined) token.schoolRoleId = extra.schoolRoleId;
+      if (extra?.roleName !== undefined) token.roleName = extra.roleName;
+      if (extra?.permissions !== undefined) token.permissions = extra.permissions;
+
       if (trigger === "update" && session) {
-        const s = session as { name?: string | null; mustChangePassword?: boolean | null };
+        const s = session as {
+          name?: string | null;
+          mustChangePassword?: boolean | null;
+          schoolRoleId?: string | null;
+          roleName?: string | null;
+          permissions?: string[] | null;
+        };
         if (s.name) token.name = s.name;
         if (typeof s.mustChangePassword === "boolean") {
           token.mustChangePassword = s.mustChangePassword;
         }
+        if (s.schoolRoleId !== undefined) token.schoolRoleId = s.schoolRoleId;
+        if (s.roleName !== undefined) token.roleName = s.roleName;
+        if (s.permissions !== undefined) token.permissions = s.permissions;
       }
       return token;
     },
@@ -87,11 +109,17 @@ const {
           role?: string | null;
           schoolId?: string | null;
           mustChangePassword?: boolean | null;
+          schoolRoleId?: string | null;
+          roleName?: string | null;
+          permissions?: string[] | null;
         };
         su.id = token.sub;
         su.role = typeof token.role === "string" ? token.role : null;
         su.schoolId = typeof token.schoolId === "string" ? token.schoolId : null;
         su.mustChangePassword = token.mustChangePassword === true;
+        su.schoolRoleId = typeof token.schoolRoleId === "string" ? token.schoolRoleId : null;
+        su.roleName = typeof token.roleName === "string" ? token.roleName : null;
+        su.permissions = Array.isArray(token.permissions) ? (token.permissions as string[]) : [];
       }
       return session;
     },
