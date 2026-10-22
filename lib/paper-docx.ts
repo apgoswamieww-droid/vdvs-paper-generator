@@ -37,6 +37,7 @@ import {
   type HeaderConfig,
   type HeaderMetaGridRow,
   type HeaderTokenContext,
+} from "@/lib/paper-header";
 import {
   correctMcqLabels,
   parseMatchPairs,

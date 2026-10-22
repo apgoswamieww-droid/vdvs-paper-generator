@@ -93,6 +93,8 @@ describe("Vidyadhish Grid Table - Header Generation & PDF Export", () => {
     const paper: PaperForExport = {
       id: "paper-1",
       title: "JEE Main Official Exam",
+      setCount: 1,
+      passingMarks: null,
       instructions: "No negative marking",
       watermarkText: null,
       totalMarks: 300,
@@ -101,10 +103,9 @@ describe("Vidyadhish Grid Table - Header Generation & PDF Export", () => {
       schoolHeader: "Default School Header Text",
       headerConfig: vidyadhishConfig,
       headerTemplate: null,
+      subject: null,
       school: {
-        id: "sch-1",
         name: "General School Name",
-        code: "SCH01",
         address: null,
         phone: null,
         board: null,
@@ -122,7 +123,6 @@ describe("Vidyadhish Grid Table - Header Generation & PDF Export", () => {
       pageConfig: DEFAULT_PAGE_CONFIG,
       sections: [
         {
-          id: "sec-1",
           title: "Section - PHYSICS",
           instructions: null,
           totalMarks: 100,
@@ -162,6 +162,8 @@ describe("Vidyadhish Grid Table - Header Generation & PDF Export", () => {
     const paper: PaperForExport = {
       id: "paper-2",
       title: "JEE Main Exam 2",
+      setCount: 1,
+      passingMarks: null,
       instructions: null,
       watermarkText: null,
       totalMarks: 300,
@@ -170,10 +172,9 @@ describe("Vidyadhish Grid Table - Header Generation & PDF Export", () => {
       schoolHeader: "Default School Header Text",
       headerConfig: null, // Null in database, but wizardState has it
       headerTemplate: null,
+      subject: null,
       school: {
-        id: "sch-1",
         name: "Default School Name",
-        code: "SCH01",
         address: null,
         phone: null,
         board: null,

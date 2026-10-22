@@ -111,7 +111,7 @@ export async function getLanguageQuestionCounts(
 export type SchoolSubjectItemDTO = {
   id: string;
   name: string;
-  code: string;
+  code: string | null;
   medium: string;
   chaptersCount: number;
   questionsCount: number;

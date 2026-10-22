@@ -382,11 +382,11 @@ export function resolveHeaderTokens(text: string, ctx: HeaderTokenContext): stri
 
 export type SchoolHeaderProfile = {
   name: string;
-  logoUrl: string | null;
-  address: string | null;
-  phone: string | null;
-  board: string | null;
-  academicYear: string | null;
+  logoUrl?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  board?: string | null;
+  academicYear?: string | null;
 };
 
 export type HeaderContextInput = {
@@ -1388,7 +1388,7 @@ export function buildVidyadhishHeaderConfig(header: {
           x: 0,
           y: 0,
           w: 100,
-          h: 180,
+          align: "center",
           visible: true,
           schoolName: header.schoolName || "VIDYADHISH VIDYASANKUL",
           examType: header.examType || "NEET",

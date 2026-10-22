@@ -7,6 +7,7 @@
 // ============================================================
 
 import type { CSSProperties } from "react";
+import { cn } from "@/lib/utils";
 import {
   headerAlignItemsCss,
   headerCellFlex,

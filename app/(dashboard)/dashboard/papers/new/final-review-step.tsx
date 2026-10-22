@@ -49,6 +49,7 @@ import { buildVidyadhishHeaderConfig } from "@/lib/paper-header";
 import type { BrandingHeaderState } from "./pdf-page-setup-step";
 import type { CreationMode } from "./creation-mode-step";
 import { setLabel, normalizeSetCount } from "@/lib/paper-sets";
+import type { PaperDocumentType } from "@/lib/paper-document";
 
 interface FinalReviewStepProps {
   paperId?: string;

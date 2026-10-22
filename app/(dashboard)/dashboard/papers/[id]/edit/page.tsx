@@ -6,7 +6,7 @@ import { requireSession } from "@/lib/session";
 import { getPaperForWizardEdit, getLanguageQuestionCounts } from "../../actions";
 import { PaperBuilderWizard } from "../../new/paper-builder-wizard";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { UnpublishPaperButton } from "./unpublish-button";
 
 interface PageProps {
@@ -77,9 +77,12 @@ export default async function EditPaperPage({ params }: PageProps) {
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <UnpublishPaperButton paperId={paper.id} />
-            <Button asChild variant="outline">
-              <Link href="/dashboard/papers">Back to Paper Listing</Link>
-            </Button>
+            <Link
+              href="/dashboard/papers"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Back to Paper Listing
+            </Link>
           </div>
         </div>
       </div>
