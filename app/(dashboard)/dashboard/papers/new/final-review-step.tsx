@@ -30,6 +30,7 @@ import {
   KeyRound,
   Lightbulb,
   ScanLine,
+  History,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -74,6 +75,7 @@ interface FinalReviewStepProps {
   schoolHeader?: string;
   headerTemplateId?: string | null;
   onBack: () => void;
+  onPaperSaved?: (savedId: string) => void;
 }
 
 export function FinalReviewStep({
@@ -99,6 +101,7 @@ export function FinalReviewStep({
   schoolHeader,
   headerTemplateId,
   onBack,
+  onPaperSaved,
 }: FinalReviewStepProps) {
   const router = useRouter();
 
@@ -267,6 +270,21 @@ export function FinalReviewStep({
       });
 
       if (res.success && res.paperId) {
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.removeItem("vdvs_paper_wizard_draft_new");
+            if (paperId) sessionStorage.removeItem(`vdvs_paper_wizard_draft_${paperId}`);
+            sessionStorage.removeItem(`vdvs_paper_wizard_draft_${res.paperId}`);
+            const url = new URL(window.location.href);
+            url.searchParams.delete("step");
+            window.history.replaceState(null, "", url.pathname + (url.search ? url.search : ""));
+          } catch (e) {
+            // ignore
+          }
+        }
+        if (onPaperSaved) {
+          onPaperSaved(res.paperId);
+        }
         setSavedPaperId(res.paperId);
         toast.success(
           effectivePaperId
@@ -1258,6 +1276,25 @@ export function FinalReviewStep({
                         {q.chapterName && (
                           <Badge variant="secondary" className="text-[10px] py-0 px-2 font-medium">
                             {q.chapterName}
+                          </Badge>
+                        )}
+                        {(q.previousPaperCount ?? 0) > 0 ? (
+                          <Badge
+                            variant="outline"
+                            className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/40 text-[10px] py-0 px-1.5 font-bold gap-1"
+                            title={`Used in ${q.previousPaperCount} previously generated paper${q.previousPaperCount! > 1 ? "s" : ""}`}
+                          >
+                            <History className="h-2.5 w-2.5 text-amber-600" />
+                            <span>Used in {q.previousPaperCount} Paper{q.previousPaperCount! > 1 ? "s" : ""}</span>
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] py-0 px-1.5 font-bold gap-1"
+                            title="Fresh question: Not used in any previously generated paper."
+                          >
+                            <Sparkles className="h-2.5 w-2.5 text-emerald-600" />
+                            <span>Fresh</span>
                           </Badge>
                         )}
                       </div>

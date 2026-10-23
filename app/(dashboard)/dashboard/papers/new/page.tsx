@@ -27,6 +27,9 @@ export default async function CreatePaperPage({ searchParams }: PageProps) {
     redirect(`/dashboard/papers/${editId}/edit`);
   }
 
+  const rawStep = typeof sp?.step === "string" ? parseInt(sp.step, 10) : undefined;
+  const initialStep = rawStep && rawStep >= 1 && rawStep <= 7 ? rawStep : undefined;
+
   let initialCounts = {
     englishCount: 0,
     gujaratiCount: 0,
@@ -66,7 +69,8 @@ export default async function CreatePaperPage({ searchParams }: PageProps) {
       </div>
 
       {/* Multi-step Paper Builder Wizard */}
-      <PaperBuilderWizard initialCounts={initialCounts} />
+      <PaperBuilderWizard initialCounts={initialCounts} initialStep={initialStep} />
     </div>
   );
 }
+

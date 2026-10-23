@@ -22,6 +22,9 @@ import {
   Lightbulb,
   X,
   AlertCircle,
+  History,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +46,7 @@ interface QuestionPreviewStepProps {
   selectedLanguages: string[];
   selectedLanguagesSummary?: string;
   selectedExamName?: string;
+  currentPaperId?: string;
   onReplaceQuestion: (subjectCode: string, oldQuestionId: string, newQuestionId: string) => void;
   onBack: () => void;
   onProceed: () => void;
@@ -53,6 +57,7 @@ export function QuestionPreviewStep({
   selectedLanguages,
   selectedLanguagesSummary = "Gujarati",
   selectedExamName = "JEE-Mains",
+  currentPaperId,
   onReplaceQuestion,
   onBack,
   onProceed,
@@ -65,6 +70,19 @@ export function QuestionPreviewStep({
   const [activeSubject, setActiveSubject] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"ALL" | "MCQ" | "NUMERIC">("ALL");
+  const [usageFilter, setUsageFilter] = useState<"ALL" | "FRESH" | "USED">("ALL");
+
+  // Track expanded used paper history lists per question
+  const [expandedPaperListIds, setExpandedPaperListIds] = useState<Set<string>>(new Set());
+
+  const toggleUsedPapersDetails = (qId: string) => {
+    setExpandedPaperListIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(qId)) next.delete(qId);
+      else next.add(qId);
+      return next;
+    });
+  };
 
   // Replace Question Modal State
   const [replaceTarget, setReplaceTarget] = useState<QuestionReviewDetailDTO | null>(null);
@@ -90,7 +108,7 @@ export function QuestionPreviewStep({
     let isMounted = true;
     setIsLoading(true);
 
-    getSelectedQuestionsDetailsAction(allQuestionIds)
+    getSelectedQuestionsDetailsAction(allQuestionIds, currentPaperId)
       .then((data) => {
         if (isMounted) {
           setQuestions(data);
@@ -107,7 +125,7 @@ export function QuestionPreviewStep({
     return () => {
       isMounted = false;
     };
-  }, [allQuestionIds.join(",")]);
+  }, [allQuestionIds.join(","), currentPaperId]);
 
   // Distinct subjects present in selected questions
   const availableSubjects = Array.from(
@@ -131,6 +149,14 @@ export function QuestionPreviewStep({
       return false;
     }
 
+    // Paper usage filter
+    if (usageFilter === "FRESH" && (q.previousPaperCount ?? 0) > 0) {
+      return false;
+    }
+    if (usageFilter === "USED" && (q.previousPaperCount ?? 0) === 0) {
+      return false;
+    }
+
     // Search query
     if (searchQuery.trim()) {
       const qry = searchQuery.toLowerCase();
@@ -149,6 +175,8 @@ export function QuestionPreviewStep({
   const totalMarks = questions.reduce((sum, q) => sum + (q.marks || 4), 0);
   const mcqCount = questions.filter((q) => q.questionType === "MCQ").length;
   const numericCount = questions.filter((q) => q.questionType === "NUMERIC").length;
+  const freshCount = questions.filter((q) => (q.previousPaperCount ?? 0) === 0).length;
+  const usedCount = questions.filter((q) => (q.previousPaperCount ?? 0) > 0).length;
 
   // ─────────────────────────────────────────────────────────────
   // Action: Open Replace Modal
@@ -163,6 +191,7 @@ export function QuestionPreviewStep({
       const res = await getReplacementQuestionsAction({
         questionId: question.id,
         excludeQuestionIds: allQuestionIds,
+        currentPaperId,
       });
 
       if (res.success && res.questions) {
@@ -220,6 +249,8 @@ export function QuestionPreviewStep({
                 chapterName: newQuestion.chapterName,
                 topicId: replaceTarget.topicId,
                 topicName: newQuestion.topicName,
+                previousPaperCount: newQuestion.previousPaperCount ?? 0,
+                previousPapers: newQuestion.previousPapers ?? [],
               }
             : q
         )
@@ -348,8 +379,49 @@ export function QuestionPreviewStep({
               {numericCount} Numeric
             </Badge>
           )}
+
+          {/* Fresh Questions Badge */}
+          <Badge
+            variant="outline"
+            className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 font-semibold px-2.5 py-1 gap-1"
+          >
+            <Sparkles className="h-3 w-3" />
+            <span>{freshCount} Fresh</span>
+          </Badge>
+
+          {/* Used Questions Badge */}
+          {usedCount > 0 && (
+            <Badge
+              variant="outline"
+              className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 font-semibold px-2.5 py-1 gap-1"
+            >
+              <History className="h-3 w-3" />
+              <span>{usedCount} Used in Old Papers</span>
+            </Badge>
+          )}
         </div>
       </div>
+
+      {/* Paper History Notice Banner */}
+      {usedCount > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-900 dark:text-amber-200">
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              <strong>Question Reuse Notice:</strong> {usedCount} of the {totalQuestions} questions in this paper were used in previously generated papers. Look for the <span className="inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300 px-1 py-0.5 bg-amber-500/20 rounded">Used in X Papers</span> badge on each question, or click <strong>Replace</strong> to swap for a fresh question.
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setUsageFilter(usageFilter === "USED" ? "ALL" : "USED")}
+            className="border-amber-500/40 text-amber-800 dark:text-amber-200 hover:bg-amber-500/20 text-xs h-7 shrink-0 font-bold cursor-pointer"
+          >
+            {usageFilter === "USED" ? "Show All Questions" : `Filter ${usedCount} Used Questions`}
+          </Button>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-card border border-border/60">
@@ -389,8 +461,8 @@ export function QuestionPreviewStep({
           })}
         </div>
 
-        {/* Type & Search Filter */}
-        <div className="flex items-center gap-2">
+        {/* Type, Usage & Search Filter */}
+        <div className="flex flex-wrap items-center gap-2">
           {/* Question Type Filter */}
           <div className="flex items-center gap-1 border border-border/60 rounded-lg p-0.5 bg-muted/40 text-xs">
             <button
@@ -425,8 +497,44 @@ export function QuestionPreviewStep({
             </button>
           </div>
 
+          {/* Paper History / Usage Filter */}
+          <div className="flex items-center gap-1 border border-border/60 rounded-lg p-0.5 bg-muted/40 text-xs">
+            <button
+              type="button"
+              onClick={() => setUsageFilter("ALL")}
+              className={cn(
+                "px-2 py-1 rounded-md font-medium cursor-pointer transition-colors",
+                usageFilter === "ALL" ? "bg-background text-foreground shadow-xs font-semibold" : "text-muted-foreground"
+              )}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={() => setUsageFilter("FRESH")}
+              className={cn(
+                "px-2 py-1 rounded-md font-medium cursor-pointer transition-colors flex items-center gap-1",
+                usageFilter === "FRESH" ? "bg-background text-emerald-700 dark:text-emerald-400 shadow-xs font-bold" : "text-muted-foreground"
+              )}
+            >
+              <Sparkles className="h-3 w-3 text-emerald-500" />
+              <span>Fresh ({freshCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setUsageFilter("USED")}
+              className={cn(
+                "px-2 py-1 rounded-md font-medium cursor-pointer transition-colors flex items-center gap-1",
+                usageFilter === "USED" ? "bg-background text-amber-700 dark:text-amber-400 shadow-xs font-bold" : "text-muted-foreground"
+              )}
+            >
+              <History className="h-3 w-3 text-amber-500" />
+              <span>Used ({usedCount})</span>
+            </button>
+          </div>
+
           {/* Search Input */}
-          <div className="relative min-w-[180px]">
+          <div className="relative min-w-[160px]">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               type="text"
@@ -496,6 +604,35 @@ export function QuestionPreviewStep({
                     <Badge variant="outline" className="text-[11px] font-semibold py-0.5">
                       {q.subjectName}
                     </Badge>
+
+                    {/* Paper Usage Flag with Count Badge */}
+                    {(q.previousPaperCount ?? 0) > 0 ? (
+                      <Badge
+                        variant="outline"
+                        id={`question-used-flag-${q.id}`}
+                        onClick={() => toggleUsedPapersDetails(q.id)}
+                        title={`Used in ${q.previousPaperCount} previously generated paper${q.previousPaperCount! > 1 ? "s" : ""}. Click to view paper list.`}
+                        className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40 text-[10px] font-bold gap-1 py-0.5 px-2 cursor-pointer hover:bg-amber-500/25 transition-all shadow-xs"
+                      >
+                        <History className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                        <span>Used in {q.previousPaperCount} Paper{q.previousPaperCount! > 1 ? "s" : ""}</span>
+                        {expandedPaperListIds.has(q.id) ? (
+                          <ChevronUp className="h-2.5 w-2.5 ml-0.5 opacity-70" />
+                        ) : (
+                          <ChevronDown className="h-2.5 w-2.5 ml-0.5 opacity-70" />
+                        )}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        id={`question-fresh-flag-${q.id}`}
+                        title="Fresh question: Not used in any previously generated paper."
+                        className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold gap-1 py-0.5 px-2"
+                      >
+                        <Sparkles className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                        <span>Fresh (0 Times Used)</span>
+                      </Badge>
+                    )}
 
                     {/* Chapter & Topic breadcrumb */}
                     {q.chapterName && (
@@ -605,6 +742,37 @@ export function QuestionPreviewStep({
                     )}
                   </div>
                 </div>
+
+                {/* Expanded Previously Used Papers History Drawer */}
+                {expandedPaperListIds.has(q.id) && q.previousPapers && q.previousPapers.length > 0 && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2 animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between font-bold text-amber-900 dark:text-amber-200 text-[11px]">
+                      <span className="flex items-center gap-1.5">
+                        <History className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                        <span>Previously Used in {q.previousPaperCount} Paper{q.previousPaperCount! > 1 ? "s" : ""}:</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleUsedPapersDetails(q.id)}
+                        className="text-[10px] text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                      >
+                        Hide Details
+                      </button>
+                    </div>
+                    <ul className="space-y-1.5 divide-y divide-amber-200/50 dark:divide-amber-800/30">
+                      {q.previousPapers.map((p) => (
+                        <li key={p.paperId} className="pt-1.5 first:pt-0 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <span className="font-semibold text-foreground">
+                            • {p.paperTitle}
+                          </span>
+                          <span className="text-[10px] font-mono text-muted-foreground bg-background/60 px-2 py-0.5 rounded border border-border/50">
+                            {new Date(p.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })} &bull; {p.status}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {/* Question Text with KaTeX renderer */}
                 <div className="text-sm font-medium text-foreground leading-relaxed">
@@ -799,7 +967,7 @@ export function QuestionPreviewStep({
                       className="p-4 rounded-xl border border-border/70 bg-card hover:border-indigo-500/40 transition-all space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-mono font-bold text-foreground">
                             Option {cIdx + 1} (ID: {cand.code})
                           </span>
@@ -812,6 +980,25 @@ export function QuestionPreviewStep({
                           <Badge variant="outline" className="text-[10px] font-semibold">
                             {cand.questionType}
                           </Badge>
+                          {(cand.previousPaperCount ?? 0) > 0 ? (
+                            <Badge
+                              variant="outline"
+                              className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 text-[10px] font-bold gap-1"
+                              title={`Used in ${cand.previousPaperCount} previously generated paper${cand.previousPaperCount! > 1 ? "s" : ""}`}
+                            >
+                              <History className="h-3 w-3 text-amber-600" />
+                              <span>Used in {cand.previousPaperCount} Paper{cand.previousPaperCount! > 1 ? "s" : ""}</span>
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold gap-1"
+                              title="Fresh question: Not used in any previously generated paper."
+                            >
+                              <Sparkles className="h-3 w-3 text-emerald-600" />
+                              <span>Fresh (0 Uses)</span>
+                            </Badge>
+                          )}
                         </div>
 
                         <Button

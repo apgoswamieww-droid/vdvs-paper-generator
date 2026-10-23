@@ -38,6 +38,21 @@ const mockQuestionsData = [
     chapterName: "Gravitation",
     topicId: "top-acc",
     topicName: "Acceleration due to Gravity",
+    previousPaperCount: 2,
+    previousPapers: [
+      {
+        paperId: "paper-old-1",
+        paperTitle: "JEE Mains Mock 1",
+        createdAt: "2026-09-01T00:00:00.000Z",
+        status: "PUBLISHED",
+      },
+      {
+        paperId: "paper-old-2",
+        paperTitle: "Weekly Test Physics",
+        createdAt: "2026-09-15T00:00:00.000Z",
+        status: "DRAFT",
+      },
+    ],
   },
   {
     id: "q-2",
@@ -56,6 +71,8 @@ const mockQuestionsData = [
     chapterName: "Gravitation",
     topicId: "top-esc",
     topicName: "Escape Velocity",
+    previousPaperCount: 0,
+    previousPapers: [],
   },
 ];
 
@@ -310,5 +327,85 @@ describe("Step 6: QuestionPreviewStep", () => {
       proceedBtn.click();
     });
     expect(onProceed).toHaveBeenCalledTimes(1);
+  });
+
+  it("displays paper usage flag with count for repeated questions and fresh badge for unused questions", async () => {
+    const el = await render(<QuestionPreviewStep {...defaultProps} />);
+
+    // q-1 was used in 2 papers -> verify flag badge exists with count
+    const usedBadge = el.querySelector("#question-used-flag-q-1");
+    expect(usedBadge).not.toBeNull();
+    expect(usedBadge?.textContent).toContain("Used in 2 Papers");
+
+    // q-2 was not used in any paper -> verify fresh flag exists
+    const freshBadge = el.querySelector("#question-fresh-flag-q-2");
+    expect(freshBadge).not.toBeNull();
+    expect(freshBadge?.textContent).toContain("Fresh (0 Times Used)");
+
+    // Top summary badges
+    expect(el.textContent).toContain("1 Fresh");
+    expect(el.textContent).toContain("1 Used in Old Papers");
+
+    // Reuse notice banner is displayed
+    expect(el.textContent).toContain("Question Reuse Notice");
+  });
+
+  it("toggles previous papers history drawer showing paper titles and dates", async () => {
+    const el = await render(<QuestionPreviewStep {...defaultProps} />);
+
+    // Initially drawer is closed
+    expect(el.textContent).not.toContain("Previously Used in 2 Papers:");
+
+    // Click badge to expand drawer
+    const usedBadge = el.querySelector("#question-used-flag-q-1") as HTMLElement;
+    expect(usedBadge).not.toBeNull();
+    await act(async () => {
+      usedBadge.click();
+    });
+
+    // Drawer is now open showing previous paper details
+    expect(el.textContent).toContain("Previously Used in 2 Papers:");
+    expect(el.textContent).toContain("JEE Mains Mock 1");
+    expect(el.textContent).toContain("Weekly Test Physics");
+
+    // Click again to close drawer
+    await act(async () => {
+      usedBadge.click();
+    });
+    expect(el.textContent).not.toContain("Previously Used in 2 Papers:");
+  });
+
+  it("filters questions list by usage: Fresh vs Used", async () => {
+    const el = await render(<QuestionPreviewStep {...defaultProps} />);
+
+    // Both questions visible initially
+    expect(el.querySelector("#preview-question-card-q-1")).not.toBeNull();
+    expect(el.querySelector("#preview-question-card-q-2")).not.toBeNull();
+
+    // Click "Fresh (1)" filter button
+    const freshFilterBtn = Array.from(el.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Fresh (1)")
+    );
+    expect(freshFilterBtn).toBeDefined();
+    await act(async () => {
+      freshFilterBtn!.click();
+    });
+
+    // Only q-2 (fresh) is visible
+    expect(el.querySelector("#preview-question-card-q-1")).toBeNull();
+    expect(el.querySelector("#preview-question-card-q-2")).not.toBeNull();
+
+    // Click "Used (1)" filter button
+    const usedFilterBtn = Array.from(el.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Used (1)")
+    );
+    expect(usedFilterBtn).toBeDefined();
+    await act(async () => {
+      usedFilterBtn!.click();
+    });
+
+    // Only q-1 (used) is visible
+    expect(el.querySelector("#preview-question-card-q-1")).not.toBeNull();
+    expect(el.querySelector("#preview-question-card-q-2")).toBeNull();
   });
 });

@@ -113,6 +113,7 @@ export function WizardProgressHeader({
           return (
             <button
               key={step.id}
+              id={`wizard-step-btn-${step.number}`}
               type="button"
               disabled={!isAccessible}
               onClick={() => onStepClick(step.number)}

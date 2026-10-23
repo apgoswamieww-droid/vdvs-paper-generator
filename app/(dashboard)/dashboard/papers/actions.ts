@@ -1549,6 +1549,13 @@ function chapterNameFallback(rule: { chapterName?: string; chapterId: string }):
 //  Step 5 / Final Step: Review, Save Draft & Export Actions
 // ============================================================
 
+export type QuestionPaperUsageDTO = {
+  paperId: string;
+  paperTitle: string;
+  createdAt: string;
+  status: string;
+};
+
 export type QuestionReviewDetailDTO = {
   id: string;
   code: string;
@@ -1566,10 +1573,13 @@ export type QuestionReviewDetailDTO = {
   chapterName: string | null;
   topicId: string | null;
   topicName: string | null;
+  previousPaperCount?: number;
+  previousPapers?: QuestionPaperUsageDTO[];
 };
 
 export async function getSelectedQuestionsDetailsAction(
-  questionIds: string[]
+  questionIds: string[],
+  currentPaperId?: string
 ): Promise<QuestionReviewDetailDTO[]> {
   const session = await requireSession();
   if (!questionIds || questionIds.length === 0) return [];
@@ -1583,28 +1593,68 @@ export async function getSelectedQuestionsDetailsAction(
       subject: { select: { id: true, name: true, code: true } },
       chapter: { select: { id: true, name: true } },
       topic: { select: { id: true, name: true } },
+      paperSections: {
+        select: {
+          section: {
+            select: {
+              paper: {
+                select: {
+                  id: true,
+                  title: true,
+                  status: true,
+                  createdAt: true,
+                },
+              },
+            },
+          },
+        },
+      },
     },
     orderBy: { createdAt: "asc" },
   });
 
-  return questions.map((q) => ({
-    id: q.id,
-    code: q.code,
-    questionText: q.questionText,
-    questionType: q.questionType,
-    difficulty: q.difficulty,
-    marks: q.marks,
-    options: q.options,
-    answerKey: q.answerKey,
-    explanation: q.explanation,
-    subjectId: q.subjectId,
-    subjectName: q.subject.name,
-    subjectCode: q.subject.code || undefined,
-    chapterId: q.chapterId,
-    chapterName: q.chapter?.name ?? null,
-    topicId: q.topicId,
-    topicName: q.topic?.name ?? null,
-  }));
+  return questions.map((q) => {
+    const papersMap = new Map<string, QuestionPaperUsageDTO>();
+    for (const psq of q.paperSections) {
+      const p = psq.section?.paper;
+      if (p) {
+        if (currentPaperId && p.id === currentPaperId) {
+          continue;
+        }
+        if (!papersMap.has(p.id)) {
+          papersMap.set(p.id, {
+            paperId: p.id,
+            paperTitle: p.title,
+            createdAt: p.createdAt.toISOString(),
+            status: p.status,
+          });
+        }
+      }
+    }
+
+    const previousPapers = Array.from(papersMap.values());
+
+    return {
+      id: q.id,
+      code: q.code,
+      questionText: q.questionText,
+      questionType: q.questionType,
+      difficulty: q.difficulty,
+      marks: q.marks,
+      options: q.options,
+      answerKey: q.answerKey,
+      explanation: q.explanation,
+      subjectId: q.subjectId,
+      subjectName: q.subject.name,
+      subjectCode: q.subject.code || undefined,
+      chapterId: q.chapterId,
+      chapterName: q.chapter?.name ?? null,
+      topicId: q.topicId,
+      topicName: q.topic?.name ?? null,
+      previousPaperCount: previousPapers.length,
+      previousPapers,
+    };
+  });
 }
 
 export type SaveWizardDraftInput = {
@@ -2414,11 +2464,14 @@ export type ReplacementQuestionDTO = {
   subjectName: string;
   chapterName: string;
   topicName: string | null;
+  previousPaperCount?: number;
+  previousPapers?: QuestionPaperUsageDTO[];
 };
 
 export async function getReplacementQuestionsAction(params: {
   questionId: string;
   excludeQuestionIds: string[];
+  currentPaperId?: string;
 }): Promise<{
   success: boolean;
   sourceQuestion?: {
@@ -2451,6 +2504,25 @@ export async function getReplacementQuestionsAction(params: {
 
   const allExcluded = Array.from(new Set([params.questionId, ...(params.excludeQuestionIds || [])]));
 
+  const paperInclude = {
+    paperSections: {
+      select: {
+        section: {
+          select: {
+            paper: {
+              select: {
+                id: true,
+                title: true,
+                status: true,
+                createdAt: true,
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+
   // Primary: Same chapter AND topic
   let candidates = await prisma.question.findMany({
     where: {
@@ -2466,6 +2538,7 @@ export async function getReplacementQuestionsAction(params: {
       subject: { select: { name: true } },
       chapter: { select: { name: true } },
       topic: { select: { name: true } },
+      ...paperInclude,
     },
     orderBy: { createdAt: "desc" },
     take: 25,
@@ -2487,6 +2560,7 @@ export async function getReplacementQuestionsAction(params: {
         subject: { select: { name: true } },
         chapter: { select: { name: true } },
         topic: { select: { name: true } },
+        ...paperInclude,
       },
       orderBy: { createdAt: "desc" },
       take: 25 - candidates.length,
@@ -2506,20 +2580,45 @@ export async function getReplacementQuestionsAction(params: {
       chapterId: current.chapterId,
       topicId: current.topicId,
     },
-    questions: candidates.map((q) => ({
-      id: q.id,
-      code: q.code,
-      questionText: q.questionText,
-      questionType: q.questionType,
-      difficulty: q.difficulty,
-      marks: q.marks,
-      options: q.options,
-      answerKey: q.answerKey,
-      explanation: q.explanation,
-      subjectName: q.subject.name,
-      chapterName: q.chapter?.name ?? "Chapter",
-      topicName: q.topic?.name ?? null,
-    })),
+    questions: candidates.map((q: any) => {
+      const papersMap = new Map<string, QuestionPaperUsageDTO>();
+      if (q.paperSections) {
+        for (const psq of q.paperSections) {
+          const p = psq.section?.paper;
+          if (p) {
+            if (params.currentPaperId && p.id === params.currentPaperId) {
+              continue;
+            }
+            if (!papersMap.has(p.id)) {
+              papersMap.set(p.id, {
+                paperId: p.id,
+                paperTitle: p.title,
+                createdAt: p.createdAt.toISOString(),
+                status: p.status,
+              });
+            }
+          }
+        }
+      }
+      const previousPapers = Array.from(papersMap.values());
+
+      return {
+        id: q.id,
+        code: q.code,
+        questionText: q.questionText,
+        questionType: q.questionType,
+        difficulty: q.difficulty,
+        marks: q.marks,
+        options: q.options,
+        answerKey: q.answerKey,
+        explanation: q.explanation,
+        subjectName: q.subject.name,
+        chapterName: q.chapter?.name ?? "Chapter",
+        topicName: q.topic?.name ?? null,
+        previousPaperCount: previousPapers.length,
+        previousPapers,
+      };
+    }),
   };
 }
 

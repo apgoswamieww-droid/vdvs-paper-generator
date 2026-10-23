@@ -29,6 +29,8 @@ import {
   formatDurationLabel,
 } from "@/lib/paper-page";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
@@ -75,16 +77,51 @@ export interface InitialPaperData {
   customExamConfig?: CustomExamConfig;
 }
 
+export interface WizardDraftState {
+  currentStep: number;
+  selectedExam: ExamPresetId | null;
+  selectedLanguages: string[];
+  selectedMode: CreationMode | null;
+  selectedQuestionsMap: Record<string, string[]>;
+  selectedRandomChapters: string[];
+  selectedRandomTopics: string[];
+  randomQuestionsCountMap: Record<string, number>;
+  customExamConfig: CustomExamConfig;
+  pageConfig: PageConfig;
+  branding: BrandingHeaderState;
+  headerTemplateId: string | null;
+  headerStyle: "vidyadhish" | "simple";
+  vidyadhishHeader: VidyadhishTableHeaderState;
+  examInstructions: string;
+  updatedAt: number;
+}
+
 interface PaperBuilderWizardProps {
   initialCounts?: LanguageQuestionCountsDTO;
   initialPaper?: InitialPaperData;
+  initialStep?: number;
 }
 
-export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilderWizardProps) {
+export function PaperBuilderWizard({
+  initialCounts,
+  initialPaper,
+  initialStep,
+}: PaperBuilderWizardProps) {
   const isEditing = Boolean(initialPaper?.id);
 
-  // Wizard Step State (1: Exam, 2: Language, 3: Mode, 4: Questions, 5: Layout, 6: Review)
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  const storageKey = initialPaper?.id
+    ? `vdvs_paper_wizard_draft_${initialPaper.id}`
+    : "vdvs_paper_wizard_draft_new";
+
+  // Wizard Step State (1: Exam, 2: Language, 3: Mode, 4: Questions, 5: Layout, 6: Preview, 7: Review)
+  const [currentStep, setCurrentStep] = useState<number>(() => {
+    if (initialStep && initialStep >= 1 && initialStep <= 7) {
+      return initialStep;
+    }
+    return 1;
+  });
+
+  const [isDraftRestored, setIsDraftRestored] = useState(false);
 
   // Step 1: Selected Exam
   const [selectedExam, setSelectedExam] = useState<ExamPresetId | null>(
@@ -221,6 +258,221 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
       isMounted = false;
     };
   }, [selectedLanguages, selectedExam, customExamConfig]);
+
+  // 1. Restore saved wizard draft from sessionStorage on client mount
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    try {
+      const raw = sessionStorage.getItem(storageKey);
+      const searchParams = new URLSearchParams(window.location.search);
+      const stepParam = searchParams.get("step");
+      const parsedStepParam = stepParam ? parseInt(stepParam, 10) : null;
+
+      if (raw) {
+        const parsed: Partial<WizardDraftState> = JSON.parse(raw);
+
+        // Draft expires after 7 days
+        const isRecent = !parsed.updatedAt || Date.now() - parsed.updatedAt < 7 * 24 * 60 * 60 * 1000;
+        if (isRecent) {
+          if (parsed.selectedExam !== undefined) setSelectedExam(parsed.selectedExam);
+          if (Array.isArray(parsed.selectedLanguages) && parsed.selectedLanguages.length > 0) {
+            setSelectedLanguages(parsed.selectedLanguages);
+          }
+          if (parsed.selectedMode !== undefined) setSelectedMode(parsed.selectedMode);
+          if (parsed.selectedQuestionsMap) setSelectedQuestionsMap(parsed.selectedQuestionsMap);
+          if (Array.isArray(parsed.selectedRandomChapters)) setSelectedRandomChapters(parsed.selectedRandomChapters);
+          if (Array.isArray(parsed.selectedRandomTopics)) setSelectedRandomTopics(parsed.selectedRandomTopics);
+          if (parsed.randomQuestionsCountMap) setRandomQuestionsCountMap(parsed.randomQuestionsCountMap);
+          if (parsed.customExamConfig) setCustomExamConfig(parsed.customExamConfig);
+          if (parsed.pageConfig) setPageConfig(parsed.pageConfig);
+          if (parsed.branding) setBranding(parsed.branding);
+          if (parsed.headerTemplateId !== undefined) setHeaderTemplateId(parsed.headerTemplateId);
+          if (parsed.headerStyle !== undefined) setHeaderStyle(parsed.headerStyle);
+          if (parsed.vidyadhishHeader) setVidyadhishHeader(parsed.vidyadhishHeader);
+          if (parsed.examInstructions !== undefined) setExamInstructions(parsed.examInstructions);
+
+          const targetStep =
+            parsedStepParam && parsedStepParam >= 1 && parsedStepParam <= 7
+              ? parsedStepParam
+              : parsed.currentStep && parsed.currentStep >= 1 && parsed.currentStep <= 7
+              ? parsed.currentStep
+              : initialStep || 1;
+
+          setCurrentStep(targetStep);
+        }
+      } else if (parsedStepParam && parsedStepParam >= 1 && parsedStepParam <= 7) {
+        setCurrentStep(parsedStepParam);
+      }
+    } catch (err) {
+      console.warn("Could not restore wizard draft:", err);
+    } finally {
+      setIsDraftRestored(true);
+    }
+  }, [storageKey, initialStep]);
+
+  // 2. Save draft to sessionStorage whenever state changes (only after initial restore is completed)
+  useEffect(() => {
+    if (typeof window === "undefined" || !isDraftRestored) return;
+
+    const stateToSave: WizardDraftState = {
+      currentStep,
+      selectedExam,
+      selectedLanguages,
+      selectedMode,
+      selectedQuestionsMap,
+      selectedRandomChapters,
+      selectedRandomTopics,
+      randomQuestionsCountMap,
+      customExamConfig,
+      pageConfig,
+      branding,
+      headerTemplateId,
+      headerStyle,
+      vidyadhishHeader,
+      examInstructions,
+      updatedAt: Date.now(),
+    };
+
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(stateToSave));
+    } catch (err) {
+      console.warn("Could not save wizard draft to sessionStorage:", err);
+    }
+  }, [
+    isDraftRestored,
+    storageKey,
+    currentStep,
+    selectedExam,
+    selectedLanguages,
+    selectedMode,
+    selectedQuestionsMap,
+    selectedRandomChapters,
+    selectedRandomTopics,
+    randomQuestionsCountMap,
+    customExamConfig,
+    pageConfig,
+    branding,
+    headerTemplateId,
+    headerStyle,
+    vidyadhishHeader,
+    examInstructions,
+  ]);
+
+  // 3. Keep URL query param (?step=X) in sync with currentStep
+  useEffect(() => {
+    if (typeof window === "undefined" || !isDraftRestored) return;
+
+    try {
+      const url = new URL(window.location.href);
+      const existing = url.searchParams.get("step");
+      if (existing !== String(currentStep)) {
+        url.searchParams.set("step", String(currentStep));
+        window.history.replaceState(null, "", url.toString());
+      }
+    } catch (err) {
+      console.warn("Could not sync step to URL:", err);
+    }
+  }, [currentStep, isDraftRestored]);
+
+  // Handle resetting wizard back to step 1
+  function handleResetWizard() {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        "Are you sure you want to reset this paper and start over from Step 1? Any unsaved selections will be cleared."
+      )
+    ) {
+      return;
+    }
+
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.removeItem(storageKey);
+        const url = new URL(window.location.href);
+        url.searchParams.delete("step");
+        window.history.replaceState(null, "", url.pathname + (url.search ? url.search : ""));
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    setCurrentStep(1);
+    setSelectedExam(initialPaper?.examId ?? null);
+    setSelectedLanguages(
+      initialPaper?.selectedLanguages && initialPaper.selectedLanguages.length > 0
+        ? initialPaper.selectedLanguages
+        : ["ENGLISH"]
+    );
+    setSelectedMode(initialPaper?.selectedMode ?? (isEditing ? "manual" : null));
+    setSelectedQuestionsMap(initialPaper?.selectedQuestionsMap ?? {});
+    setSelectedRandomChapters(initialPaper?.selectedRandomChapters ?? []);
+    setSelectedRandomTopics(initialPaper?.selectedRandomTopics ?? []);
+    setRandomQuestionsCountMap(
+      initialPaper?.randomQuestionsCountMap ?? {
+        PHYSICS: 25,
+        CHEMISTRY: 25,
+        MATHEMATICS: 25,
+        BIOLOGY: 25,
+      }
+    );
+    setCustomExamConfig(
+      initialPaper?.customExamConfig ?? {
+        testType: "UNIT TEST 1",
+        classLevelId: undefined,
+        classLevelName: undefined,
+        subjectIds: [],
+        durationMinutes: 60,
+        totalMarks: 50,
+        marksPerQuestion: 1,
+        negativeMarks: 0,
+      }
+    );
+    setPageConfig(initialPaper?.pageConfig ?? DEFAULT_PAGE_CONFIG);
+    setBranding(
+      initialPaper?.branding ?? {
+        instituteName: "V.D.V.S. SCIENCE & COMMERCE ACADEMY",
+        examSubtitle: "ASSESSMENT TEST SERIES 2026",
+        showStudentName: true,
+        showRollNo: true,
+        showBatch: true,
+        showDate: true,
+        showTime: true,
+        showTotalMarks: true,
+        examDate: new Date().toLocaleDateString("en-GB"),
+        examDuration: "3 Hours",
+      }
+    );
+    setHeaderTemplateId(initialPaper?.headerTemplateId ?? "vidyadhish");
+    setHeaderStyle(initialPaper?.headerStyle ?? "vidyadhish");
+    setVidyadhishHeader(
+      initialPaper?.vidyadhishHeader ?? {
+        schoolName: "VIDYADHISH VIDYASANKUL",
+        examType: "JEE-MAINS",
+        session: "(Academic Session : 2026 - 2027)",
+        batch: "RAGHAV",
+        className: "B1, B2",
+        testType: "MINOR-6",
+        medium: "ENGLISH MEDIUM",
+      }
+    );
+    setExamInstructions(initialPaper?.examInstructions ?? initialPaper?.instructions ?? "");
+    toast.info("Wizard draft reset to Step 1.");
+  }
+
+  function handlePaperSaved() {
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.removeItem(storageKey);
+        sessionStorage.removeItem("vdvs_paper_wizard_draft_new");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("step");
+        window.history.replaceState(null, "", url.pathname + (url.search ? url.search : ""));
+      } catch (e) {
+        // ignore
+      }
+    }
+  }
 
   // Language toggle handler
   function handleToggleLanguage(lang: "ENGLISH" | "GUJARATI") {
@@ -484,6 +736,29 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
         </div>
       )}
 
+      {/* Auto-Saved Draft Info & Reset Action */}
+      <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="font-medium text-foreground/80">
+            Step {currentStep} of 7 • Auto-saved in browser session
+          </span>
+        </div>
+        {currentStep > 1 && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleResetWizard}
+            className="h-7 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1.5 px-2.5 transition-colors cursor-pointer"
+            id="btn-reset-wizard-draft"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Start Over</span>
+          </Button>
+        )}
+      </div>
+
       {/* Progress Header — Clickable across Steps 1, 2, 3, 4, 5, 6 without data reset */}
       <WizardProgressHeader
         currentStep={currentStep}
@@ -675,6 +950,7 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
             selectedLanguages={selectedLanguages}
             selectedLanguagesSummary={selectedLanguagesSummary}
             selectedExamName={selectedExamName ?? "JEE-Mains"}
+            currentPaperId={initialPaper?.id}
             onReplaceQuestion={handleReplaceQuestion}
             onBack={() => setCurrentStep(5)}
             onProceed={() => setCurrentStep(7)}
@@ -709,6 +985,7 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
               totalSelectedQuestionsCount > 0 ? totalSelectedQuestionsCount * 4 : 300
             )}
             onBack={() => setCurrentStep(6)}
+            onPaperSaved={handlePaperSaved}
           />
         )}
       </div>

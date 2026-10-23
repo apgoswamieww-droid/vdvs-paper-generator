@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { DEFAULT_PAGE_CONFIG } from "@/lib/paper-page";
@@ -93,6 +93,11 @@ async function render(node: ReactNode): Promise<HTMLElement> {
   return container;
 }
 
+beforeEach(() => {
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
+});
+
 afterEach(async () => {
   if (root) {
     await act(async () => root!.unmount());
@@ -101,6 +106,8 @@ afterEach(async () => {
   root = null;
   container = null;
   document.body.innerHTML = "";
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
   vi.clearAllMocks();
 });
 

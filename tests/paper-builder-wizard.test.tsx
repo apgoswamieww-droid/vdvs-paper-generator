@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
@@ -40,6 +40,11 @@ async function render(node: ReactNode): Promise<HTMLElement> {
   return container;
 }
 
+beforeEach(() => {
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
+});
+
 afterEach(async () => {
   if (root) {
     await act(async () => root!.unmount());
@@ -48,6 +53,8 @@ afterEach(async () => {
   root = null;
   container = null;
   document.body.innerHTML = "";
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("PaperBuilderWizard - Step 1, Step 2 & Progress Header", () => {
@@ -131,7 +138,8 @@ describe("PaperBuilderWizard - Step 1, Step 2 & Progress Header", () => {
     expect(el.querySelector("#bilingual-summary-banner")).not.toBeNull();
 
     // 4. Click Step 1 in Progress Header
-    const step1HeaderBtn = el.querySelectorAll("button[type='button']")[0] as HTMLElement;
+    const step1HeaderBtn = el.querySelector("#wizard-step-btn-1") as HTMLElement;
+    expect(step1HeaderBtn).not.toBeNull();
     await act(async () => {
       step1HeaderBtn.click();
     });
@@ -140,7 +148,8 @@ describe("PaperBuilderWizard - Step 1, Step 2 & Progress Header", () => {
     expect(el.querySelector("#selected-exam-bar")?.textContent).toContain("Selected: JEE-Mains");
 
     // 5. Click Step 2 in Progress Header
-    const step2HeaderBtn = el.querySelectorAll("button[type='button']")[1] as HTMLElement;
+    const step2HeaderBtn = el.querySelector("#wizard-step-btn-2") as HTMLElement;
+    expect(step2HeaderBtn).not.toBeNull();
     await act(async () => {
       step2HeaderBtn.click();
     });
@@ -209,7 +218,8 @@ describe("PaperBuilderWizard - Step 1, Step 2 & Progress Header", () => {
     expect(el.textContent).toContain("Select Question Paper Language");
 
     // 7. Click Step 3 in header - Expert mode MUST still be selected!
-    const step3HeaderBtn = el.querySelectorAll("button[type='button']")[2] as HTMLElement;
+    const step3HeaderBtn = el.querySelector("#wizard-step-btn-3") as HTMLElement;
+    expect(step3HeaderBtn).not.toBeNull();
     await act(async () => {
       step3HeaderBtn.click();
     });
@@ -238,5 +248,116 @@ describe("PaperBuilderWizard - Step 1, Step 2 & Progress Header", () => {
     const proceedStep3Btn = el.querySelector("#btn-proceed-step3") as HTMLButtonElement;
     expect(proceedStep3Btn).not.toBeNull();
     expect(proceedStep3Btn.disabled).toBe(true);
+  });
+
+  it("restores wizard state and step across browser page reload via sessionStorage and URL query", async () => {
+    // Simulate user previously being on Step 3 with Custom exam and Gujarati selected
+    const savedDraft = {
+      currentStep: 3,
+      selectedExam: "custom",
+      selectedLanguages: ["GUJARATI"],
+      selectedMode: "random",
+      customExamConfig: {
+        testType: "TERM 1 EXAM",
+        durationMinutes: 60,
+        totalMarks: 50,
+        marksPerQuestion: 1,
+        negativeMarks: 0,
+      },
+      updatedAt: Date.now(),
+    };
+    sessionStorage.setItem("vdvs_paper_wizard_draft_new", JSON.stringify(savedDraft));
+    window.history.replaceState(null, "", "/dashboard/papers/new?step=3");
+
+    const el = await render(
+      <PaperBuilderWizard
+        initialCounts={{ englishCount: 140, gujaratiCount: 95, totalForSelected: 95 }}
+        initialStep={3}
+      />
+    );
+
+    // Should stay directly on Step 3!
+    expect(el.textContent).toContain("How would you like to build your paper?");
+    expect(el.querySelector("#creation-mode-random")).not.toBeNull();
+    expect(el.querySelector("#creation-mode-manual")).not.toBeNull();
+
+    // Summary should show the restored exam and language
+    expect(el.textContent).toContain("TERM 1 EXAM");
+    expect(el.textContent).toContain("Gujarati");
+
+    // Auto-save indicator should show Step 3
+    expect(el.textContent).toContain("Step 3 of 7");
+    expect(el.textContent).toContain("Auto-saved in browser session");
+  });
+
+  it("saves progress to sessionStorage and updates URL search query when navigating steps", async () => {
+    const el = await render(
+      <PaperBuilderWizard
+        initialCounts={{ englishCount: 140, gujaratiCount: 95, totalForSelected: 140 }}
+      />
+    );
+
+    // 1. Select JEE-Mains
+    await act(async () => {
+      (el.querySelector("#exam-card-jee-main") as HTMLElement).click();
+    });
+
+    // 2. Click Proceed to Step 2
+    await act(async () => {
+      (el.querySelector("#proceed-with-exam-btn") as HTMLElement).click();
+    });
+
+    // Verify sessionStorage has currentStep 2 and selectedExam jee-main
+    const savedAfterStep2 = JSON.parse(sessionStorage.getItem("vdvs_paper_wizard_draft_new") || "{}");
+    expect(savedAfterStep2.currentStep).toBe(2);
+    expect(savedAfterStep2.selectedExam).toBe("jee-main");
+    expect(window.location.search).toContain("step=2");
+
+    // 3. Click Proceed to Step 3
+    await act(async () => {
+      (el.querySelector("#btn-proceed-step3") as HTMLElement).click();
+    });
+
+    // Verify sessionStorage has currentStep 3
+    const savedAfterStep3 = JSON.parse(sessionStorage.getItem("vdvs_paper_wizard_draft_new") || "{}");
+    expect(savedAfterStep3.currentStep).toBe(3);
+    expect(window.location.search).toContain("step=3");
+  });
+
+  it("allows user to reset draft to Step 1 via Start Over button", async () => {
+    // Mock window.confirm to return true
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    const savedDraft = {
+      currentStep: 3,
+      selectedExam: "jee-main",
+      selectedLanguages: ["ENGLISH"],
+      selectedMode: "manual",
+      updatedAt: Date.now(),
+    };
+    sessionStorage.setItem("vdvs_paper_wizard_draft_new", JSON.stringify(savedDraft));
+    window.history.replaceState(null, "", "/dashboard/papers/new?step=3");
+
+    const el = await render(
+      <PaperBuilderWizard
+        initialCounts={{ englishCount: 140, gujaratiCount: 95, totalForSelected: 140 }}
+        initialStep={3}
+      />
+    );
+
+    const resetBtn = el.querySelector("#btn-reset-wizard-draft") as HTMLElement;
+    expect(resetBtn).not.toBeNull();
+
+    await act(async () => {
+      resetBtn.click();
+    });
+
+    expect(confirmSpy).toHaveBeenCalled();
+    // After reset, wizard returns to Step 1
+    expect(el.textContent).toContain("Exam Pattern");
+    expect(el.querySelector("#exam-card-jee-main")).not.toBeNull();
+    expect(window.location.search).not.toContain("step=3");
+
+    confirmSpy.mockRestore();
   });
 });

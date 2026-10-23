@@ -11,6 +11,7 @@ import { UnpublishPaperButton } from "./unpublish-button";
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export const metadata: Metadata = {
@@ -18,11 +19,15 @@ export const metadata: Metadata = {
   description: "Edit questions, pattern, and layout of an unpublished paper.",
 };
 
-export default async function EditPaperPage({ params }: PageProps) {
+export default async function EditPaperPage({ params, searchParams }: PageProps) {
   await requireSession();
   const { id } = await params;
+  const sp = searchParams ? await searchParams : {};
+  const rawStep = typeof sp?.step === "string" ? parseInt(sp.step, 10) : undefined;
+  const initialStep = rawStep && rawStep >= 1 && rawStep <= 7 ? rawStep : undefined;
 
   const [paper, counts] = await Promise.all([
+
     getPaperForWizardEdit(id),
     getLanguageQuestionCounts(["ENGLISH", "GUJARATI"]).catch(() => ({
       englishCount: 0,
@@ -117,7 +122,7 @@ export default async function EditPaperPage({ params }: PageProps) {
       </div>
 
       {/* Multi-step Paper Builder Wizard pre-loaded with paper data */}
-      <PaperBuilderWizard initialCounts={counts} initialPaper={paper} />
+      <PaperBuilderWizard initialCounts={counts} initialPaper={paper} initialStep={initialStep} />
     </div>
   );
 }
