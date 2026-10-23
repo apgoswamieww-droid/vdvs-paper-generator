@@ -98,6 +98,18 @@ export function RandomChapterSelectionStep({
         if (data.length > 0) {
           setActiveSubjectCode(data[0].code);
 
+          // Calculate default question count per subject based on target exam
+          const targetTotal = customExamConfig
+            ? Math.max(1, Math.floor((customExamConfig.totalMarks || 50) / (customExamConfig.marksPerQuestion || 1)))
+            : 100;
+          const perSubj = Math.max(1, Math.round(targetTotal / data.length));
+
+          data.forEach((s) => {
+            if (questionsCountMap[s.code] === undefined) {
+              onChangeQuestionsCount(s.code, perSubj);
+            }
+          });
+
           // Find first available chapter to highlight as active
           for (const std of data[0].standards) {
             if (std.chapters.length > 0) {
@@ -151,20 +163,38 @@ export function RandomChapterSelectionStep({
     }
   }
 
+  // Target questions across all subjects
+  const targetTotalQuestions = customExamConfig
+    ? Math.max(1, Math.floor((customExamConfig.totalMarks || 50) / (customExamConfig.marksPerQuestion || 1)))
+    : 100;
+  const perSubjDefault = taxonomy.length > 0
+    ? Math.max(1, Math.round(targetTotalQuestions / taxonomy.length))
+    : (customExamConfig ? targetTotalQuestions : 25);
+
+  const getSubjectCount = (code: string) => {
+    return questionsCountMap[code] ?? perSubjDefault;
+  };
+
   // Question count for current subject
-  const currentSubjectQuestionsCount = questionsCountMap[activeSubjectCode] ?? 25;
-  const marksPerQuestion = currentSubject?.marksPerQuestion ?? 4;
+  const currentSubjectQuestionsCount = getSubjectCount(activeSubjectCode);
+  const marksPerQuestion = customExamConfig?.marksPerQuestion ?? currentSubject?.marksPerQuestion ?? 4;
 
   // Total selected chapters & topics count across all subjects
   const totalSelectedChaptersCount = selectedChapterIds.length;
   const totalSelectedTopicsCount = selectedTopicIds.length;
 
-  // Calculate total marks and total questions to pick
-  const totalQuestionsToPick = Object.values(questionsCountMap).reduce(
-    (sum, count) => sum + count,
-    0
+  // Calculate total marks and total questions to pick based only on subjects present in this exam's taxonomy
+  const totalQuestionsToPick = taxonomy.length > 0
+    ? taxonomy.reduce((sum, subj) => sum + getSubjectCount(subj.code), 0)
+    : (customExamConfig ? targetTotalQuestions : 0);
+
+  const totalMarksEstimate = customExamConfig?.totalMarks ?? (
+    taxonomy.reduce((sum, subj) => {
+      const count = getSubjectCount(subj.code);
+      const marks = customExamConfig?.marksPerQuestion ?? subj.marksPerQuestion ?? 4;
+      return sum + count * marks;
+    }, 0)
   );
-  const totalMarksEstimate = totalQuestionsToPick * marksPerQuestion;
 
   // Handle Random Generation & Proceed to Step 5
   async function handleGenerateAndProceed() {
@@ -200,7 +230,7 @@ export function RandomChapterSelectionStep({
           subjectSelections[subj.code] = {
             chapterIds: chosenChaptersInSubj,
             topicIds: chosenTopicsInSubj,
-            questionCount: questionsCountMap[subj.code] ?? 25,
+            questionCount: getSubjectCount(subj.code),
           };
         }
       }
@@ -210,7 +240,7 @@ export function RandomChapterSelectionStep({
         subjectSelections[activeSubjectCode] = {
           chapterIds: selectedChapterIds,
           topicIds: selectedTopicIds,
-          questionCount: currentSubjectQuestionsCount,
+          questionCount: getSubjectCount(activeSubjectCode),
         };
       }
 
@@ -307,8 +337,9 @@ export function RandomChapterSelectionStep({
                 subjChapterIds.includes(id)
               ).length;
 
-              const countToPick = questionsCountMap[subject.code] ?? 25;
-              const subjectScore = countToPick * subject.marksPerQuestion;
+              const countToPick = getSubjectCount(subject.code);
+              const subjMarksPerQ = customExamConfig?.marksPerQuestion ?? subject.marksPerQuestion;
+              const subjectScore = countToPick * subjMarksPerQ;
 
               let SubjectIcon = Atom;
               if (subject.code === "CHEMISTRY") SubjectIcon = FlaskConical;
@@ -357,7 +388,7 @@ export function RandomChapterSelectionStep({
                       isSubjectActive && "bg-emerald-600 hover:bg-emerald-600 text-white"
                     )}
                   >
-                    {countToPick} Qs × {subject.marksPerQuestion} = {subjectScore} M
+                    {countToPick} Qs × {subjMarksPerQ} = {subjectScore} M
                   </Badge>
                 </button>
               );
@@ -663,22 +694,25 @@ export function RandomChapterSelectionStep({
 
               {/* Number Selector / Presets */}
               <div className="flex items-center gap-2">
-                {[10, 20, 25, 30].map((preset) => (
-                  <Button
-                    key={preset}
-                    type="button"
-                    size="sm"
-                    variant={currentSubjectQuestionsCount === preset ? "default" : "outline"}
-                    onClick={() => onChangeQuestionsCount(activeSubjectCode, preset)}
-                    className={cn(
-                      "h-8 px-2.5 text-xs font-bold cursor-pointer",
-                      currentSubjectQuestionsCount === preset &&
-                        "bg-emerald-600 hover:bg-emerald-700 text-white"
-                    )}
-                  >
-                    {preset} Qs
-                  </Button>
-                ))}
+                {Array.from(new Set([10, 20, 25, 30, targetTotalQuestions, perSubjDefault]))
+                  .filter((n) => n > 0 && n <= 200)
+                  .sort((a, b) => a - b)
+                  .map((preset) => (
+                    <Button
+                      key={preset}
+                      type="button"
+                      size="sm"
+                      variant={currentSubjectQuestionsCount === preset ? "default" : "outline"}
+                      onClick={() => onChangeQuestionsCount(activeSubjectCode, preset)}
+                      className={cn(
+                        "h-8 px-2.5 text-xs font-bold cursor-pointer",
+                        currentSubjectQuestionsCount === preset &&
+                          "bg-emerald-600 hover:bg-emerald-700 text-white"
+                      )}
+                    >
+                      {preset} Qs
+                    </Button>
+                  ))}
 
                 <div className="flex items-center border border-border/80 rounded-lg overflow-hidden ml-1">
                   <button

@@ -28,7 +28,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import type { PageConfig, PageColumns, CustomExamConfig } from "@/lib/paper-page";
+import {
+  type PageConfig,
+  type PageColumns,
+  type CustomExamConfig,
+  formatDurationLabel,
+} from "@/lib/paper-page";
 
 export interface BrandingHeaderState {
   instituteName: string;
@@ -249,8 +254,19 @@ export function PdfPageSetupStep({
     medium: initialVidyadhishHeader?.medium || (isGujarati ? "GUJARATI MEDIUM" : "ENGLISH MEDIUM"),
   });
 
-  // Branding Header State
-  const [branding, setBranding] = useState<BrandingHeaderState>(initialBranding);
+  // Branding Header State: ensure custom exam duration is populated if available
+  const [branding, setBranding] = useState<BrandingHeaderState>(() => {
+    if (examId === "custom" && customExamConfig?.durationMinutes) {
+      const customDur = formatDurationLabel(customExamConfig.durationMinutes);
+      if (!initialBranding.examDuration || initialBranding.examDuration === "3 Hours") {
+        return {
+          ...initialBranding,
+          examDuration: customDur,
+        };
+      }
+    }
+    return initialBranding;
+  });
 
   // Instructions State
   const [showInstructions, setShowInstructions] = useState(true);

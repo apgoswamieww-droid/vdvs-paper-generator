@@ -38,6 +38,20 @@ export type CustomExamConfig = {
   negativeMarks?: number;
 };
 
+export function formatDurationLabel(minutes?: number): string {
+  if (!minutes || minutes <= 0) return "3 Hours";
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return hours === 1 ? "1 Hour" : `${hours} Hours`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const remMinutes = minutes % 60;
+  if (hours === 0) {
+    return `${remMinutes} Minutes`;
+  }
+  return `${hours} hr ${remMinutes} min`;
+}
+
 export type PaperWizardState = {
   examId?: "jee-main" | "jee-advanced" | "neet" | "gujcet" | "custom";
   languages?: string[];

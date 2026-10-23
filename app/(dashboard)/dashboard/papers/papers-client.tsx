@@ -420,23 +420,19 @@ export function PapersClient({ initialData }: PapersClientProps) {
                             <span className="hidden sm:inline">Solution</span>
                           </Button>
 
-                          {/* 4. OMR Sheet (PDF) */}
-                          <Button
+                          {/* 4. OMR Sheet (Custom Wizard Page) */}
+                          <Link
                             id={`export-omr-btn-${paper.id}`}
-                            variant="outline"
-                            size="sm"
-                            disabled={exportingId === paper.id}
-                            onClick={() => handleDownloadExport(paper, "omr")}
-                            title="Download OMR Bubble Sheet PDF"
-                            className="h-8 gap-1.5 text-xs font-semibold cursor-pointer border-purple-500/30 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10"
-                          >
-                            {exportingId === paper.id && exportingType === "omr" ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <ScanLine className="h-3.5 w-3.5" />
+                            href={`/dashboard/papers/${paper.id}/omr`}
+                            title="Custom OMR Sheet Generator Wizard"
+                            className={cn(
+                              buttonVariants({ variant: "outline", size: "sm" }),
+                              "h-8 gap-1.5 text-xs font-semibold cursor-pointer border-purple-500/30 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10"
                             )}
+                          >
+                            <ScanLine className="h-3.5 w-3.5" />
                             <span className="hidden sm:inline">OMR</span>
-                          </Button>
+                          </Link>
 
                           {/* Edit Paper Button — Editable while paper is Unpublished (DRAFT) */}
                           {paper.status === "PUBLISHED" ? (

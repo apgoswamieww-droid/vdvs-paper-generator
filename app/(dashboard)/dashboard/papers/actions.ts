@@ -2147,6 +2147,152 @@ export async function getPaperForWizardEdit(paperId: string): Promise<WizardEdit
   };
 }
 
+// ------------------------------------------------------------
+//  OMR Sheet Generator: Fetch Paper Details for Custom OMR
+// ------------------------------------------------------------
+
+export type PaperOmrDetailDTO = {
+  id: string;
+  title: string;
+  status: string;
+  totalMarks: number;
+  duration: number | null;
+  instructions: string | null;
+  setCount: number;
+  schoolName: string;
+  schoolLogoUrl?: string | null;
+  subjectName?: string;
+  className?: string;
+  totalQuestions: number;
+  questions: {
+    number: number;
+    questionText: string;
+    questionType: string;
+    optionsCount: number;
+    options: { label: string; text: string }[];
+    answerKey: string | null;
+    sectionTitle: string;
+  }[];
+  headerConfig?: HeaderConfig | null;
+  vidyadhishHeader?: VidyadhishTableHeaderState;
+  branding?: {
+    instituteName: string;
+    examSubtitle: string;
+    examDuration: string;
+    examDate: string;
+  };
+};
+
+export async function getPaperForOmrGenerator(paperId: string): Promise<PaperOmrDetailDTO | null> {
+  const session = await requireSession();
+
+  const paper = await prisma.paper.findFirst({
+    where: {
+      id: paperId,
+      schoolId: session.schoolId,
+    },
+    include: {
+      school: {
+        select: { name: true, logoUrl: true },
+      },
+      subject: {
+        select: {
+          name: true,
+          classLevel: { select: { name: true } },
+        },
+      },
+      sections: {
+        orderBy: { order: "asc" },
+        include: {
+          questions: {
+            orderBy: { order: "asc" },
+            include: {
+              question: {
+                select: {
+                  id: true,
+                  questionText: true,
+                  questionType: true,
+                  options: true,
+                  answerKey: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!paper) return null;
+
+  const pageConfigObj = (paper.pageConfig && typeof paper.pageConfig === "object" ? paper.pageConfig : {}) as Record<string, unknown>;
+  const storedWizardState = (pageConfigObj.wizardState && typeof pageConfigObj.wizardState === "object" ? pageConfigObj.wizardState : undefined) as PaperWizardState | undefined;
+
+  let questionIndex = 0;
+  const questionsList: PaperOmrDetailDTO["questions"] = [];
+
+  for (const section of paper.sections) {
+    for (const sq of section.questions) {
+      const q = sq.question;
+      if (!q) continue;
+      questionIndex += 1;
+      const choices = q.questionType === "MCQ" ? parseMcqOptions(q.options) : [];
+
+      questionsList.push({
+        number: questionIndex,
+        questionText: q.questionText,
+        questionType: q.questionType,
+        optionsCount: choices.length > 0 ? choices.length : 4,
+        options: choices.map((c) => ({ label: c.label, text: c.text })),
+        answerKey: q.answerKey,
+        sectionTitle: section.title,
+      });
+    }
+  }
+
+  // Header and branding fallback
+  let vidyadhishHeader: VidyadhishTableHeaderState | undefined = storedWizardState?.vidyadhishHeader;
+  if (!vidyadhishHeader && paper.headerConfig && typeof paper.headerConfig === "object") {
+    const canvas = (paper.headerConfig as any)?.canvas;
+    const tableBlock = canvas?.blocks?.find((b: any) => b.kind === "vidyadhishTable");
+    if (tableBlock) {
+      vidyadhishHeader = {
+        schoolName: tableBlock.schoolName || paper.school?.name || "VIDYADHISH VIDYASANKUL",
+        examType: tableBlock.examType || "EXAM",
+        session: tableBlock.session || "(Academic Session : 2026 - 2027)",
+        batch: tableBlock.batch || "RAGHAV",
+        className: tableBlock.className || paper.subject?.classLevel?.name || "Std 12",
+        testType: tableBlock.testType || "TEST",
+        medium: tableBlock.medium || "GUJARATI MEDIUM",
+      };
+    }
+  }
+
+  return {
+    id: paper.id,
+    title: paper.title,
+    status: paper.status,
+    totalMarks: paper.totalMarks,
+    duration: paper.duration,
+    instructions: paper.instructions,
+    setCount: paper.setCount ?? 1,
+    schoolName: vidyadhishHeader?.schoolName || storedWizardState?.branding?.instituteName || paper.school?.name || "INSTITUTE NAME",
+    schoolLogoUrl: paper.school?.logoUrl ?? null,
+    subjectName: paper.subject?.name,
+    className: vidyadhishHeader?.className || paper.subject?.classLevel?.name,
+    totalQuestions: questionsList.length,
+    questions: questionsList,
+    headerConfig: paper.headerConfig as HeaderConfig | null,
+    vidyadhishHeader,
+    branding: storedWizardState?.branding ? {
+      instituteName: storedWizardState.branding.instituteName,
+      examSubtitle: storedWizardState.branding.examSubtitle,
+      examDuration: storedWizardState.branding.examDuration,
+      examDate: storedWizardState.branding.examDate,
+    } : undefined,
+  };
+}
+
 // ============================================================
 //  Random Mode: Sample Random Questions from Selected Chapters/Topics
 // ============================================================

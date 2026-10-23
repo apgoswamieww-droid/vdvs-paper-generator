@@ -256,6 +256,21 @@ export function LanguageSelectionStep({
               </p>
             </div>
           </div>
+        ) : hasAtLeastOne && !isLoadingCounts && counts.totalForSelected === 0 ? (
+          <div
+            id="no-questions-available-warning"
+            className="flex items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
+          >
+            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">
+                No Questions Available for {isBothSelected ? "Bilingual" : isEnglishSelected ? "English" : "Gujarati"} Medium
+              </p>
+              <p className="text-xs text-muted-foreground">
+                There are 0 approved questions available in the question bank for this language selection. Please choose a language that has questions available to proceed.
+              </p>
+            </div>
+          </div>
         ) : hasAtLeastOne ? (
           <div
             id="single-language-summary-banner"
@@ -304,9 +319,20 @@ export function LanguageSelectionStep({
         <Button
           id="btn-proceed-step3"
           size="lg"
-          disabled={!hasAtLeastOne}
-          onClick={onProceed}
-          className="w-full sm:w-auto gap-2 cursor-pointer font-medium shadow-md hover:shadow-lg transition-all"
+          disabled={!hasAtLeastOne || isLoadingCounts || counts.totalForSelected === 0}
+          title={
+            !hasAtLeastOne
+              ? "Please select a language"
+              : counts.totalForSelected === 0
+                ? "Cannot proceed: 0 questions available for this language selection"
+                : undefined
+          }
+          onClick={() => {
+            if (hasAtLeastOne && !isLoadingCounts && counts.totalForSelected > 0) {
+              onProceed();
+            }
+          }}
+          className="w-full sm:w-auto gap-2 cursor-pointer font-medium shadow-md hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <span>Proceed to Next Step</span>
           <ArrowRight className="h-4 w-4" />

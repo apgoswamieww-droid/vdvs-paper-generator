@@ -64,7 +64,6 @@ const SCHOOL_ADMIN_ITEMS = [
   { label: "Papers", href: "/dashboard/papers", icon: FileText },
   { label: "Question Bank", href: "/dashboard/questions", icon: HelpCircle },
   { label: "Curriculum", href: "/dashboard/taxonomy", icon: FolderTree },
-  { label: "Paper Header Design", href: "/dashboard/admin/paper-header", icon: PenLine },
 ] as const;
 
 const SUPER_ADMIN_ITEMS = [

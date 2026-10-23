@@ -176,17 +176,10 @@ describe("Papers Listing - PapersClient", () => {
       })
     );
 
-    // 4. Download OMR Sheet PDF
-    const omrBtn = el.querySelector("#export-omr-btn-paper-1") as HTMLButtonElement;
-    await act(async () => {
-      omrBtn.click();
-    });
-    expect(downloadPaperExport).toHaveBeenCalledWith(
-      expect.objectContaining({
-        paperId: "paper-1",
-        documentType: "omr",
-      })
-    );
+    // 4. OMR Sheet links to dedicated custom OMR wizard page
+    const omrBtn = el.querySelector("#export-omr-btn-paper-1");
+    expect(omrBtn).not.toBeNull();
+    expect(omrBtn?.getAttribute("href")).toBe("/dashboard/papers/paper-1/omr");
   });
 
   it("disables edit button when paper status is PUBLISHED", async () => {

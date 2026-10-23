@@ -23,6 +23,7 @@ vi.mock("@/app/(dashboard)/dashboard/papers/actions", () => ({
 }));
 
 import { PaperBuilderWizard } from "@/app/(dashboard)/dashboard/papers/new/paper-builder-wizard";
+import { LanguageSelectionStep } from "@/app/(dashboard)/dashboard/papers/new/language-selection-step";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -214,5 +215,28 @@ describe("PaperBuilderWizard - Step 1, Step 2 & Progress Header", () => {
     });
 
     expect(el.querySelector("#selected-mode-bar")?.textContent).toContain("Creation Mode: Expert");
+  });
+
+  it("disables Proceed button and displays warning in Step 2 when 0 questions are available for selected language", async () => {
+    const el = await render(
+      <LanguageSelectionStep
+        selectedLanguages={["ENGLISH"]}
+        counts={{ englishCount: 0, gujaratiCount: 50, totalForSelected: 0 }}
+        isLoadingCounts={false}
+        onToggleLanguage={vi.fn()}
+        onBack={vi.fn()}
+        onProceed={vi.fn()}
+      />
+    );
+
+    // In Step 2 with English (count 0)
+    const warning = el.querySelector("#no-questions-available-warning");
+    expect(warning).not.toBeNull();
+    expect(warning?.textContent).toContain("No Questions Available");
+
+    // Proceed button must be disabled
+    const proceedStep3Btn = el.querySelector("#btn-proceed-step3") as HTMLButtonElement;
+    expect(proceedStep3Btn).not.toBeNull();
+    expect(proceedStep3Btn.disabled).toBe(true);
   });
 });

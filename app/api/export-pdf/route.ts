@@ -1012,15 +1012,35 @@ export function buildPaperHTML(
       padding: 24px 0;
     }
 
-    /* KaTeX rendering */
+    /* KaTeX rendering — balanced font sizes so formulas print clearly without looking oversized */
     .katex-display {
-      margin: 8px 0;
+      margin: 8px 0 !important;
       overflow-x: auto;
     }
 
+    .katex-display > .katex {
+      font-size: 1.18em !important;
+      line-height: 1.25;
+    }
+
     .katex {
-      font-size: 0.95em;
+      font-size: 1.10em !important;
       max-width: 100%;
+      line-height: 1.22;
+      text-rendering: auto;
+    }
+
+    .question-text .katex {
+      font-size: 1.10em !important;
+    }
+
+    .mcq-option .katex {
+      font-size: 1.06em !important;
+    }
+
+    .answer-key .katex,
+    .explanation .katex {
+      font-size: 1.05em !important;
     }
 
     /* Footer */
@@ -1829,7 +1849,7 @@ function getKaTeXCSS(): string {
   } catch {
     // Fall back to the real polished rules only — rendering is acceptable, but
     // without KaTeX fonts glyph metrics may be slightly off.
-    return `.katex{font:normal 1.21em KaTeX_Main,Times New Roman,serif;line-height:1.2;text-rendering:auto;font-style:normal}.katex-display{display:block;text-align:center;white-space:nowrap;margin:.62em 0}.katex-display>.katex{font-size:1.15em}`;
+    return `.katex{font:normal 1.10em KaTeX_Main,Times New Roman,serif;line-height:1.22;text-rendering:auto;font-style:normal}.katex-display{display:block;text-align:center;white-space:nowrap;margin:.62em 0}.katex-display>.katex{font-size:1.18em}`;
   }
 }
 

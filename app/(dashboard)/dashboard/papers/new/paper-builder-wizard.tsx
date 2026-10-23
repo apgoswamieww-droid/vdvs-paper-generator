@@ -21,13 +21,22 @@ import {
   formatBrandingHeader,
   getDefaultInstructions,
 } from "./pdf-page-setup-step";
-import { DEFAULT_PAGE_CONFIG, type PageConfig, type VidyadhishTableHeaderState, type CustomExamConfig } from "@/lib/paper-page";
+import {
+  DEFAULT_PAGE_CONFIG,
+  type PageConfig,
+  type VidyadhishTableHeaderState,
+  type CustomExamConfig,
+  formatDurationLabel,
+} from "@/lib/paper-page";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
   getLanguageQuestionCounts,
   type LanguageQuestionCountsDTO,
 } from "../actions";
+
+export { formatDurationLabel };
 
 const EXAM_NAME_MAP: Record<ExamPresetId, string> = {
   "jee-main": "JEE-Mains",
@@ -144,7 +153,10 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
       showTime: true,
       showTotalMarks: true,
       examDate: new Date().toLocaleDateString("en-GB"),
-      examDuration: "3 Hours",
+      examDuration:
+        initialPaper?.examId === "custom" || selectedExam === "custom"
+          ? formatDurationLabel(initialPaper?.customExamConfig?.durationMinutes ?? 60)
+          : "3 Hours",
     }
   );
   const [headerTemplateId, setHeaderTemplateId] = useState<string | null>(
@@ -161,7 +173,9 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
           ? "NEET"
           : initialPaper?.examId === "gujcet"
             ? "GUJCET"
-            : "JEE-MAINS",
+            : initialPaper?.examId === "custom"
+              ? (initialPaper?.customExamConfig?.testType || "CUSTOM TEST")
+              : "JEE-MAINS",
       session: "(Academic Session : 2026 - 2027)",
       batch: "RAGHAV",
       className: "B1, B2",
@@ -490,10 +504,38 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
         {currentStep === 1 && (
           <ExamSelectionClient
             selectedExam={selectedExam}
-            onSelectExam={(examId) => setSelectedExam(examId)}
+            onSelectExam={(examId) => {
+              setSelectedExam(examId);
+              if (examId === "custom" && customExamConfig?.durationMinutes) {
+                const dur = formatDurationLabel(customExamConfig.durationMinutes);
+                setBranding((prev) => ({ ...prev, examDuration: dur }));
+              }
+            }}
             customConfig={customExamConfig}
-            onChangeCustomConfig={(c) => setCustomExamConfig(c)}
+            onChangeCustomConfig={(c) => {
+              setCustomExamConfig(c);
+              if (c.durationMinutes) {
+                const dur = formatDurationLabel(c.durationMinutes);
+                setBranding((prev) => ({ ...prev, examDuration: dur }));
+              }
+              if (c.testType) {
+                setVidyadhishHeader((prev) => ({ ...prev, testType: c.testType }));
+              }
+            }}
             onProceed={() => {
+              if (selectedExam === "custom") {
+                if (customExamConfig?.durationMinutes) {
+                  const dur = formatDurationLabel(customExamConfig.durationMinutes);
+                  setBranding((prev) => ({ ...prev, examDuration: dur }));
+                }
+                if (customExamConfig?.testType) {
+                  setVidyadhishHeader((prev) => ({
+                    ...prev,
+                    examType: customExamConfig.testType || "CUSTOM TEST",
+                    testType: customExamConfig.testType,
+                  }));
+                }
+              }
               setCurrentStep(2);
             }}
           />
@@ -509,6 +551,10 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
             isLoadingCounts={isPending}
             onBack={() => setCurrentStep(1)}
             onProceed={() => {
+              if (counts.totalForSelected === 0) {
+                toast.error("No approved questions available for the selected language. Please select another language.");
+                return;
+              }
               setCurrentStep(3);
             }}
           />
@@ -548,6 +594,10 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
               onChangeQuestionsCount={handleChangeQuestionsCount}
               onBack={() => setCurrentStep(3)}
               onProceed={(generatedMap) => {
+                if (selectedExam === "custom" && customExamConfig?.durationMinutes) {
+                  const dur = formatDurationLabel(customExamConfig.durationMinutes);
+                  setBranding((prev) => ({ ...prev, examDuration: dur }));
+                }
                 setSelectedQuestionsMap(generatedMap);
                 setCurrentStep(5);
               }}
@@ -563,6 +613,10 @@ export function PaperBuilderWizard({ initialCounts, initialPaper }: PaperBuilder
               onToggleQuestion={handleToggleQuestion}
               onBack={() => setCurrentStep(3)}
               onProceed={() => {
+                if (selectedExam === "custom" && customExamConfig?.durationMinutes) {
+                  const dur = formatDurationLabel(customExamConfig.durationMinutes);
+                  setBranding((prev) => ({ ...prev, examDuration: dur }));
+                }
                 setCurrentStep(5);
               }}
             />

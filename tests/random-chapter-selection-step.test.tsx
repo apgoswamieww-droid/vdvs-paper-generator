@@ -141,7 +141,10 @@ vi.mock("@/app/(dashboard)/dashboard/papers/actions", () => ({
   saveWizardDraftPaper: vi.fn(async () => ({ success: true, paperId: "paper-draft-id" })),
 }));
 
-import { PaperBuilderWizard } from "@/app/(dashboard)/dashboard/papers/new/paper-builder-wizard";
+import {
+  PaperBuilderWizard,
+  formatDurationLabel,
+} from "@/app/(dashboard)/dashboard/papers/new/paper-builder-wizard";
 import { RandomChapterSelectionStep } from "@/app/(dashboard)/dashboard/papers/new/random-chapter-selection-step";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -314,5 +317,108 @@ describe("Random Mode - Chapter & Topic Selection Workflow", () => {
     // Verify Save Paper and Next buttons exist in Step 7
     expect(el.querySelector("#save-paper-btn")).not.toBeNull();
     expect(el.querySelector("#next-step-btn")).not.toBeNull();
+  });
+
+  it("formats exam duration labels accurately for hours and minutes", () => {
+    expect(formatDurationLabel(60)).toBe("1 Hour");
+    expect(formatDurationLabel(120)).toBe("2 Hours");
+    expect(formatDurationLabel(180)).toBe("3 Hours");
+    expect(formatDurationLabel(45)).toBe("45 Minutes");
+    expect(formatDurationLabel(90)).toBe("1 hr 30 min");
+    expect(formatDurationLabel(undefined)).toBe("3 Hours");
+  });
+
+  it("calculates custom exam target questions (50 Qs) and requests 50 questions when generating paper", async () => {
+    const onProceed = vi.fn();
+    const onChangeCount = vi.fn();
+
+    const customExamConfig = {
+      testType: "UNIT TEST 1",
+      durationMinutes: 60,
+      totalMarks: 50,
+      marksPerQuestion: 1,
+      subjectIds: ["sub-phys"],
+    };
+
+    mockGetExamSubjectTaxonomy.mockResolvedValueOnce([
+      {
+        code: "PHYSICS",
+        title: "ભૌતિક વિજ્ઞાન (Physics)",
+        englishName: "Physics",
+        marksPerQuestion: 1,
+        standards: [
+          {
+            classLevelId: "std-12-id",
+            classLevelName: "Std 12",
+            subjectId: "sub-phys-id",
+            subjectName: "ભૌતિક વિજ્ઞાન",
+            chapters: [
+              {
+                id: "ch-phys-1",
+                name: "વિદ્યુતભારો અને ક્ષેત્રો",
+                order: 1,
+                questionCount: 20,
+                topics: [
+                  {
+                    id: "topic-1",
+                    name: "વિદ્યુતભાર અને તેના ગુણધર્મો",
+                    order: 1,
+                    questionCount: 10,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    const el = await render(
+      <RandomChapterSelectionStep
+        examId="custom"
+        selectedExamName="UNIT TEST 1"
+        selectedLanguages={["GUJARATI"]}
+        selectedLanguagesSummary="Gujarati"
+        selectedModeName="Random"
+        customExamConfig={customExamConfig}
+        selectedChapterIds={["ch-phys-1"]}
+        selectedTopicIds={["topic-1"]}
+        onToggleChapter={vi.fn()}
+        onToggleTopic={vi.fn()}
+        onSelectAllTopicsInChapter={vi.fn()}
+        onDeselectAllTopicsInChapter={vi.fn()}
+        questionsCountMap={{ PHYSICS: 50 }}
+        onChangeQuestionsCount={onChangeCount}
+        onBack={vi.fn()}
+        onProceed={onProceed}
+      />
+    );
+
+    // Button should display 50 Qs • 50 Marks (NOT 100 Qs • 100 Marks!)
+    const generateBtn = el.querySelector("#btn-generate-random-paper") as HTMLElement;
+    expect(generateBtn).not.toBeNull();
+    expect(generateBtn.textContent).toContain("Generate Paper (50 Qs • 50 Marks)");
+
+    // Preset button for 50 Qs should exist
+    const preset50 = Array.from(el.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "50 Qs"
+    );
+    expect(preset50).not.toBeUndefined();
+
+    // Click generate paper
+    await act(async () => {
+      generateBtn.click();
+    });
+
+    // Verify sampleRandomQuestionsAction was called with questionCount = 50
+    expect(mockSampleRandomQuestionsAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subjectSelections: expect.objectContaining({
+          PHYSICS: expect.objectContaining({
+            questionCount: 50,
+          }),
+        }),
+      })
+    );
   });
 });
