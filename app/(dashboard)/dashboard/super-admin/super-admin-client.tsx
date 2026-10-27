@@ -89,6 +89,7 @@ const BOARDS = [
 const MEDIUM_OPTIONS = [
   { value: "ENGLISH", label: "English" },
   { value: "GUJARATI", label: "Gujarati" },
+  { value: "HINDI", label: "Hindi" },
 ] as const;
 
 type EditForm = {
@@ -440,8 +441,8 @@ export function SuperAdminClient({
       defaultInstructions: editForm.defaultInstructions || null,
       allowSelfRegistration: editForm.allowSelfRegistration,
       teacherCanEdit: editForm.teacherCanEdit,
-      mediums: editForm.mediums as ("ENGLISH" | "GUJARATI")[],
-      adminEmail: detail.adminUsers[0] ? editForm.adminEmail : undefined,
+      mediums: editForm.mediums as ("ENGLISH" | "GUJARATI" | "HINDI")[],
+      adminEmail: detail.adminUsers[0] && editForm.adminEmail?.trim() ? editForm.adminEmail.trim() : undefined,
     });
 
     setEditSaving(false);

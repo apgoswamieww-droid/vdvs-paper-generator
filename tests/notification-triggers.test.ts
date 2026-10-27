@@ -80,6 +80,7 @@ describe("assignQuestionTeacher", () => {
       body: expect.stringContaining("review queue"),
       data: {
         url: "/dashboard/teacher/questions/review",
+        mobilePath: "/review",
         questionIds: ["q1"],
       },
     });
@@ -119,16 +120,23 @@ describe("reviewQuestion", () => {
 
   it("tells every active admin when a teacher approves", async () => {
     prismaMock.question.findFirst.mockResolvedValue(pendingQuestion);
-    prismaMock.question.update.mockResolvedValue({});
+    prismaMock.question.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.user.findMany.mockResolvedValue([{ id: "admin-1" }, { id: "admin-2" }]);
 
     const result = await reviewQuestion({ id: "q1", action: "approve" });
 
     expect(result.success).toBe(true);
-    expect(prismaMock.question.update).toHaveBeenCalledWith(
+    expect(prismaMock.question.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "q1" },
-        data: expect.objectContaining({ status: "APPROVED" }),
+        where: expect.objectContaining({
+          id: "q1",
+          schoolId: "school-1",
+          status: "PENDING",
+        }),
+        data: expect.objectContaining({
+          status: "APPROVED",
+          reviewedById: "teacher-1",
+        }),
       })
     );
     expect(notifyManyMock).toHaveBeenCalledTimes(1);
@@ -148,7 +156,7 @@ describe("reviewQuestion", () => {
 
   it("says rejected in the admin's notice", async () => {
     prismaMock.question.findFirst.mockResolvedValue(pendingQuestion);
-    prismaMock.question.update.mockResolvedValue({});
+    prismaMock.question.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.user.findMany.mockResolvedValue([{ id: "admin-1" }]);
 
     const result = await reviewQuestion({ id: "q1", action: "reject" });
@@ -160,7 +168,7 @@ describe("reviewQuestion", () => {
 
   it("skips the notification when the school has no admins", async () => {
     prismaMock.question.findFirst.mockResolvedValue(pendingQuestion);
-    prismaMock.question.update.mockResolvedValue({});
+    prismaMock.question.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.user.findMany.mockResolvedValue([]);
 
     await reviewQuestion({ id: "q1", action: "approve" });
@@ -178,13 +186,13 @@ describe("reviewQuestion", () => {
     const result = await reviewQuestion({ id: "q1", action: "approve" });
 
     expect(result).toEqual({ success: false, error: "Only teachers or school admins can review questions." });
-    expect(prismaMock.question.update).not.toHaveBeenCalled();
+    expect(prismaMock.question.updateMany).not.toHaveBeenCalled();
     expect(notifyManyMock).not.toHaveBeenCalled();
   });
 
   it("keeps the review working when notifications blow up", async () => {
     prismaMock.question.findFirst.mockResolvedValue(pendingQuestion);
-    prismaMock.question.update.mockResolvedValue({});
+    prismaMock.question.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.user.findMany.mockResolvedValue([{ id: "admin-1" }]);
     notifyManyMock.mockRejectedValue(new Error("push service down"));
 

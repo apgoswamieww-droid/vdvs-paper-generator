@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
 import { signMobileToken } from "@/lib/jwt";
+import { resolveSchoolBranding } from "@/lib/school-branding";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,7 +72,10 @@ export async function POST(req: Request) {
           select: {
             id: true,
             name: true,
+            slug: true,
+            logoUrl: true,
             isActive: true,
+            whiteLabelConfig: true,
           },
         },
       },
@@ -121,6 +125,8 @@ export async function POST(req: Request) {
       schoolId: user.schoolId,
     });
 
+    const branding = user.school ? resolveSchoolBranding(user.school) : null;
+
     return NextResponse.json(
       {
         token,
@@ -133,7 +139,9 @@ export async function POST(req: Request) {
           schoolId: user.schoolId,
           school_id: user.schoolId,
           schoolName: user.school?.name ?? "",
+          schoolSlug: user.school?.slug ?? "",
         },
+        branding,
       },
       {
         status: 200,

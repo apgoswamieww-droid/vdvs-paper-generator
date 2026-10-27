@@ -23,7 +23,7 @@ import { getSession } from "@/lib/session";
 // ============================================================
 
 const BOARDS = ["GSEB", "CBSE"] as const;
-const MEDIUMS = ["ENGLISH", "GUJARATI"] as const;
+const MEDIUMS = ["ENGLISH", "GUJARATI", "HINDI"] as const;
 
 const sectionSchema = z.union([
   z.object({

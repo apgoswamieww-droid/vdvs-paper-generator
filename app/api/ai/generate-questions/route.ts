@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { resolveAdminScope } from "@/app/(dashboard)/dashboard/admin/scope";
-import { aiChat, AiError } from "@/lib/ai/provider";
+import { aiChat, AiError, ollamaConfig } from "@/lib/ai/provider";
 import { BLOOM_LEVELS } from "@/lib/validations";
 
 export const runtime = "nodejs";
@@ -52,32 +52,69 @@ const rawQuestionSchema = z.object({
 function stripFencedJson(content: string): string {
   const text = content.trim();
   const fences = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fences) return fences[1]!.trim();
-  const first = text[0];
-  if (first === "[") {
-    const end = text.lastIndexOf("]");
-    return end > 0 ? text.slice(0, end + 1) : text;
+  const target = (fences ? fences[1] : text).trim();
+
+  const firstBracket = target.indexOf("[");
+  const firstBrace = target.indexOf("{");
+  let startIndex = -1;
+  let closeChar = "";
+
+  if (firstBracket !== -1 && firstBrace !== -1) {
+    if (firstBracket < firstBrace) {
+      startIndex = firstBracket;
+      closeChar = "]";
+    } else {
+      startIndex = firstBrace;
+      closeChar = "}";
+    }
+  } else if (firstBracket !== -1) {
+    startIndex = firstBracket;
+    closeChar = "]";
+  } else if (firstBrace !== -1) {
+    startIndex = firstBrace;
+    closeChar = "}";
   }
-  if (first === "{") {
-    const end = text.lastIndexOf("}");
-    return end > 0 ? text.slice(0, end + 1) : text;
+
+  if (startIndex !== -1) {
+    const endIndex = target.lastIndexOf(closeChar);
+    if (endIndex > startIndex) {
+      return target.slice(startIndex, endIndex + 1).trim();
+    }
   }
-  const start = Math.max(text.indexOf("["), text.indexOf("{"));
-  if (start !== -1) {
-    const open = text[start] === "[" ? "]" : "}";
-    const end = text.lastIndexOf(open);
-    if (end > start) return text.slice(start, end + 1);
-  }
-  return text;
+  return target;
 }
 
 function parseJsonArray(content: string): unknown[] {
-  const cleaned = stripFencedJson(content);
-  const parsed: unknown = JSON.parse(cleaned);
-  if (!Array.isArray(parsed)) {
-    throw new AiError("AI gateway did not return a JSON array of questions.");
+  let cleaned = stripFencedJson(content);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    try {
+      cleaned = cleaned.replace(/,\s*([\]}])/g, "$1");
+      parsed = JSON.parse(cleaned);
+    } catch {
+      try {
+        parsed = JSON.parse(`[${cleaned}]`);
+      } catch (err) {
+        throw new AiError("AI response could not be parsed as JSON: " + (err instanceof Error ? err.message : String(err)));
+      }
+    }
   }
-  return parsed;
+
+  if (Array.isArray(parsed)) {
+    return parsed;
+  }
+  if (parsed && typeof parsed === "object") {
+    for (const key of ["questions", "items", "data", "results", "output"]) {
+      const candidate = (parsed as Record<string, unknown>)[key];
+      if (Array.isArray(candidate)) return candidate;
+    }
+    if ("questionText" in (parsed as Record<string, unknown>)) {
+      return [parsed];
+    }
+  }
+  throw new AiError("AI did not return a valid list of questions.");
 }
 
 function normalizeQuestion(raw: unknown, index: number) {
@@ -124,18 +161,16 @@ function normalizeQuestion(raw: unknown, index: number) {
 const SYSTEM_PROMPT = `You are a senior Indian school question paper setter with deep expertise in CBSE and GSEB board curricula.
 
 You generate exam-quality questions for school teachers. Strict rules:
-- Respond with ONLY a valid JSON array. No markdown fences, no commentary, no trailing text.
-- Each element must match exactly:
+- Respond with ONLY valid JSON. Format as {"questions": [...]} or a JSON array [...]. No markdown fences, no commentary.
+- Each element must match:
   {"questionText": string, "options": [{"label":"A","text":string,"isCorrect":bool}, ...], "correctAnswer": string, "detailedSolution": string, "tags": string[], "difficulty": "EASY"|"MEDIUM"|"HARD", "bloom": "REMEMBER"|"UNDERSTAND"|"APPLY"|"ANALYZE"|"EVALUATE"|"CREATE"}
 - For MCQ questions include 4 options with labels A-D, exactly one correct, and set correctAnswer to that label.
 - For SHORT_ANSWER / LONG_ANSWER / TRUE_FALSE omit the "options" field and put the model answer or "TRUE"/"FALSE" in correctAnswer.
 - Never repeat a question within a batch. Ensure a variety of difficulty and Bloom levels across the batch.
 - "tags" should hold short topic keywords (max 4).
-- "detailedSolution" must give the reasoning/workings for the correct answer.
+- "detailedSolution" must give concise reasoning/workings for the correct answer (keep to 1-2 clear sentences).
 - All question text, options, answers and solutions must be in the language announced in the request.
-- Output only the array.
-
-The requested language and other constraints follow in the user message.`;
+- Output only valid JSON.`;
 
 function buildUserPrompt(input: GenerateInput, labels: {
   board: string;
@@ -219,6 +254,9 @@ export async function POST(req: Request) {
 
   let content: string;
   try {
+    const { defaultTimeoutMs } = ollamaConfig();
+    const dynamicTimeoutMs = Math.max(defaultTimeoutMs, body.quantity * 120_000);
+    const maxTokens = Math.min(3000, Math.max(700, body.quantity * 400));
     content = await aiChat({
       system: SYSTEM_PROMPT,
       user: buildUserPrompt(
@@ -231,6 +269,9 @@ export async function POST(req: Request) {
           topicName: topic?.name ?? null,
         }
       ),
+      timeoutMs: dynamicTimeoutMs,
+      maxTokens,
+      jsonMode: true,
     });
   } catch (err) {
     const message = err instanceof AiError || err instanceof Error ? err.message : "AI generation failed unexpectedly.";
@@ -240,7 +281,8 @@ export async function POST(req: Request) {
   let rawItems: unknown[];
   try {
     rawItems = parseJsonArray(content);
-  } catch {
+  } catch (err) {
+    console.error("[generate-questions] JSON parse error:", err, "Raw content:", content);
     return NextResponse.json({ ok: false, error: "AI response could not be parsed as JSON. Please try again." }, { status: 502 });
   }
 

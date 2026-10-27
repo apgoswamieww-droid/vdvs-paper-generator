@@ -78,6 +78,7 @@ enum CaseStudyFormat {
 enum Medium {
   ENGLISH
   GUJARATI
+  HINDI
 }
 
 enum SchoolBoard {

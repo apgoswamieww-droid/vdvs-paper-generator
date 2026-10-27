@@ -14,8 +14,20 @@ declare global {
   var prisma: PrismaClient | undefined;
 }
 
+function resolveDatabaseUrl(): string | undefined {
+  let url = process.env.DATABASE_URL;
+  if (!url) return undefined;
+  if (!url.includes("connect_timeout=")) {
+    const separator = url.includes("?") ? "&" : "?";
+    url = `${url}${separator}connect_timeout=30&pool_timeout=30`;
+  }
+  return url;
+}
+
 const prismaClientSingleton = () => {
+  const url = resolveDatabaseUrl();
   return new PrismaClient({
+    ...(url ? { datasources: { db: { url } } } : {}),
     log:
       process.env.NODE_ENV === "development"
         ? ["query", "error", "warn"]

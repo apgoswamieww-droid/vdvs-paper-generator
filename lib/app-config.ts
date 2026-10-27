@@ -4,6 +4,7 @@
 
 import type { AppConfig } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import type { PublicSchoolBranding } from "@/lib/school-branding";
 
 /** Fixed primary key of the singleton AppConfig row. */
 export const APP_CONFIG_ID = "app_config";
@@ -24,6 +25,7 @@ export type AppInitPayload = {
   android: { version: string; compulsory_update: boolean };
   ios: { version: string; compulsory_update: boolean };
   updated_at: string;
+  branding: PublicSchoolBranding | null;
 };
 
 /**
@@ -61,7 +63,10 @@ export function toConfigView(config: AppConfig): AppConfigView {
 }
 
 /** Snake_case payload the React Native client consumes on launch. */
-export function toInitPayload(config: AppConfig): AppInitPayload {
+export function toInitPayload(
+  config: AppConfig,
+  branding: PublicSchoolBranding | null = null
+): AppInitPayload {
   return {
     maintenance_mode: config.maintenanceMode,
     android: {
@@ -73,5 +78,6 @@ export function toInitPayload(config: AppConfig): AppInitPayload {
       compulsory_update: config.iosCompulsoryUpdate,
     },
     updated_at: config.updatedAt.toISOString(),
+    branding,
   };
 }

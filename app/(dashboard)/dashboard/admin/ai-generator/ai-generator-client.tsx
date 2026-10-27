@@ -95,7 +95,7 @@ const TYPE_OPTIONS = [
   { value: "TRUE_FALSE", label: "True / False" },
 ] as const;
 
-const QUANTITY_OPTIONS = [5, 10, 15, 20] as const;
+const QUANTITY_OPTIONS = [1, 2, 3, 5, 10] as const;
 
 const DIFFICULTIES: { value: Difficulty; label: string }[] = [
   { value: "EASY", label: "Easy" },
@@ -135,7 +135,7 @@ export function AiGeneratorClient({
   const [topicId, setTopicId] = useState("");
   const [medium, setMedium] = useState<"ENGLISH" | "GUJARATI">("ENGLISH");
   const [questionType, setQuestionType] = useState("MCQ");
-  const [quantity, setQuantity] = useState<number>(5);
+  const [quantity, setQuantity] = useState<number>(2);
   const [previousYear, setPreviousYear] = useState(false);
   const [examYear, setExamYear] = useState("");
 
@@ -151,8 +151,8 @@ export function AiGeneratorClient({
   // ── AI gateway health ──
   const [gateway, setGateway] = useState<GatewayState>({
     online: null,
-    displayUrl: "http://localhost:20128",
-    model: "auto",
+    displayUrl: "http://localhost:11434",
+    model: "gemma3:4b",
     detail: "",
   });
   const [gatewayChecking, setGatewayChecking] = useState(true);
@@ -608,8 +608,11 @@ export function AiGeneratorClient({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Quantity</Label>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="flex items-center justify-between">
+                <Label>Quantity</Label>
+                <span className="text-[10px] text-muted-foreground">1–3 recommended for local AI</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
                 {QUANTITY_OPTIONS.map((q) => {
                   const active = quantity === q;
                   return (
@@ -618,7 +621,7 @@ export function AiGeneratorClient({
                       key={q}
                       onClick={() => setQuantity(q)}
                       className={cn(
-                        "rounded-lg border px-3 py-2 text-xs font-bold transition-colors",
+                        "rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors",
                         active
                           ? "border-secondary bg-secondary/10 text-secondary"
                           : "border-border text-muted-foreground hover:text-foreground"
@@ -671,7 +674,9 @@ export function AiGeneratorClient({
               className="gap-2 font-[Nunito]"
             >
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {generating ? "Generating… may take a minute" : `Generate ${quantity} questions`}
+              {generating
+                ? `Generating ${quantity} question${quantity > 1 ? "s" : ""} via Ollama… (~30–50s per question)`
+                : `Generate ${quantity} questions`}
             </Button>
           </div>
         </CardContent>
@@ -994,7 +999,7 @@ export function AiGeneratorClient({
           </p>
           <div className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground">
             <XCircle className={cn("h-3.5 w-3.5", gatewayDown ? "text-red-400" : gateway.online ? "text-emerald-400" : "")} />
-            Require local OmniRoute gateway at <code className="rounded bg-muted px-1 py-0.5">{gateway.displayUrl}</code>
+            Require local Ollama service at <code className="rounded bg-muted px-1 py-0.5">{gateway.displayUrl}</code>
             {gatewayChecking ? " — checking…" : gateway.online ? " — connected" : " — offline"}
           </div>
         </div>

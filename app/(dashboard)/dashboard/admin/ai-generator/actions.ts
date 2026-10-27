@@ -225,7 +225,11 @@ export async function saveGeneratedQuestions(raw: unknown): Promise<SaveGenerate
             ? "1 AI question was assigned to you for review"
             : `${questionIds.length} AI questions were assigned to you for review`,
         body: "Open your review queue to approve or reject them before papers can use them.",
-        data: { url: "/dashboard/teacher/questions/review", questionIds },
+        data: {
+          url: "/dashboard/teacher/questions/review",
+          mobilePath: "/review",
+          questionIds,
+        },
       });
     }
 

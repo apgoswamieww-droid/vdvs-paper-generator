@@ -23,7 +23,7 @@ export const QUESTION_TYPES = [
 export const DIFFICULTIES = ["EASY", "MEDIUM", "HARD"] as const;
 export const BLOOM_LEVELS = ["REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE"] as const;
 export const CASE_STUDY_FORMATS = ["INLINE", "SHARED_PASSAGE"] as const;
-export const MEDIUMS = ["ENGLISH", "GUJARATI"] as const;
+export const MEDIUMS = ["ENGLISH", "GUJARATI", "HINDI"] as const;
 
 export const questionTypeEnum = z.enum(QUESTION_TYPES);
 export const difficultyEnum = z.enum(DIFFICULTIES);

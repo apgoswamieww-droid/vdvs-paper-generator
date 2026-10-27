@@ -24,6 +24,7 @@ export type { ChannelPrefs } from "@/lib/notification-events";
 
 export type NotificationData = {
   url?: string;
+  mobilePath?: string;
   questionIds?: string[];
 };
 
@@ -373,6 +374,9 @@ export type NotificationListItem = {
   title: string;
   body: string | null;
   url: string | null;
+  mobilePath: string | null;
+  questionIds: string[];
+  data: NotificationData | null;
   readAt: Date | null;
   createdAt: Date;
 };
@@ -387,36 +391,57 @@ export async function getNotifications(
     ...(opts.unreadOnly ? { readAt: null } : {}),
   };
 
-  const [rows, unreadCount, total] = await Promise.all([
-    prisma.notification.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: opts.offset ?? 0,
-      take: limit,
-    }),
-    prisma.notification.count({ where: { userId, readAt: null } }),
-    prisma.notification.count({ where: { userId } }),
-  ]);
+  try {
+    const [rows, unreadCount, total] = await Promise.all([
+      prisma.notification.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: opts.offset ?? 0,
+        take: limit,
+      }),
+      prisma.notification.count({ where: { userId, readAt: null } }),
+      prisma.notification.count({ where: { userId } }),
+    ]);
 
-  return {
-    items: rows.map((r) => ({
-      id: r.id,
-      type: r.type,
-      title: r.title,
-      body: r.body,
-      url: readUrl(r.data),
-      readAt: r.readAt,
-      createdAt: r.createdAt,
-    })),
-    unreadCount,
-    total,
-  };
+    return {
+      items: rows.map((r) => {
+        const data = readNotificationData(r.data);
+        return {
+          id: r.id,
+          type: r.type,
+          title: r.title,
+          body: r.body,
+          url: data?.url ?? null,
+          mobilePath: data?.mobilePath ?? null,
+          questionIds: data?.questionIds ?? [],
+          data,
+          readAt: r.readAt,
+          createdAt: r.createdAt,
+        };
+      }),
+      unreadCount,
+      total,
+    };
+  } catch (err: any) {
+    console.warn("[getNotifications] Transient database fetch error (e.g. database cold start):", err?.message);
+    return { items: [], unreadCount: 0, total: 0 };
+  }
 }
 
-function readUrl(data: Prisma.JsonValue | null): string | null {
+function readNotificationData(data: Prisma.JsonValue | null): NotificationData | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-  const url = (data as { url?: unknown }).url;
-  return typeof url === "string" ? url : null;
+
+  const record = data as Record<string, unknown>;
+  const parsed: NotificationData = {};
+  if (typeof record.url === "string") parsed.url = record.url;
+  if (typeof record.mobilePath === "string") parsed.mobilePath = record.mobilePath;
+  if (Array.isArray(record.questionIds)) {
+    parsed.questionIds = record.questionIds.filter(
+      (id): id is string => typeof id === "string"
+    );
+  }
+
+  return Object.keys(parsed).length > 0 ? parsed : null;
 }
 
 export async function markNotificationsRead(
@@ -504,7 +529,11 @@ export async function sweepReminders(
               ? "1 question is still awaiting your review"
               : `${count} questions are still awaiting your review`,
           body: `Pending for more than ${hours} hour${hours === 1 ? "" : "s"} — open your review queue to approve or reject them.`,
-          data: { url: "/dashboard/teacher/questions/review", questionIds },
+          data: {
+            url: "/dashboard/teacher/questions/review",
+            mobilePath: "/review",
+            questionIds,
+          },
           dedupeKey: `reminder:${reminderBucket(hours, now)}`,
         });
         if (result.created) notified += 1;

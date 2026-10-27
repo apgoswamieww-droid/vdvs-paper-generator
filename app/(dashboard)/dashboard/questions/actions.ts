@@ -35,9 +35,13 @@ import {
   translateQuestion,
   type TranslatedQuestion,
 } from "@/lib/ai/translate-question";
-import { OmniRouteError } from "@/lib/ai/omniroutes";
+import { AiError } from "@/lib/ai/provider";
 
 const QUESTION_PATHS = ["/dashboard/questions", "/dashboard"];
+
+function mediumLabel(medium: Medium): string {
+  return medium === "ENGLISH" ? "English" : medium === "GUJARATI" ? "Gujarati" : "Hindi";
+}
 
 function revalidateQuestions() {
   for (const p of QUESTION_PATHS) revalidatePath(p);
@@ -221,7 +225,7 @@ export async function createQuestion(
     if (parent.medium === data.medium) {
       return {
         success: false,
-        error: `#${parent.code} is already in ${data.medium === "ENGLISH" ? "English" : "Gujarati"} — switch this question's medium to the other language to pair them.`,
+        error: `#${parent.code} is already in ${mediumLabel(data.medium)} — switch this question's medium to pair them.`,
       };
     }
     translationGroupId = parent.translationGroupId ?? parent.id;
@@ -273,7 +277,7 @@ export async function createQuestion(
     if (clash) {
       return {
         success: false,
-        error: `A ${data.medium === "ENGLISH" ? "English" : "Gujarati"} question (#${clash.code}) is already linked in this translation group.`,
+        error: `A ${mediumLabel(data.medium)} question (#${clash.code}) is already linked in this translation group.`,
       };
     }
   }
@@ -301,7 +305,7 @@ export async function createQuestion(
   if (data.linkQuestionId && chapter.subject.medium !== data.medium) {
     return {
       success: false,
-      error: `The selected subject is ${chapter.subject.medium === "ENGLISH" ? "English" : "Gujarati"} but this question's medium is ${data.medium === "ENGLISH" ? "English" : "Gujarati"} — pick a subject in the question's medium.`,
+      error: `The selected subject is ${mediumLabel(chapter.subject.medium)} but this question's medium is ${mediumLabel(data.medium)} — pick a subject in the question's medium.`,
     };
   }
   if (data.topicId) {
@@ -354,14 +358,20 @@ const TRANSLATABLE_ANSWER_TYPES: QuestionType[] = [
   "CASE_STUDY",
 ];
 
-const MEDIUM_TEXT: Record<Medium, "English" | "Gujarati"> = {
+const MEDIUM_TEXT: Record<Medium, string> = {
+  ENGLISH: "English",
+  GUJARATI: "Gujarati",
+  HINDI: "Hindi",
+};
+
+const TRANSLATE_MEDIUM_TEXT: Record<"ENGLISH" | "GUJARATI", "English" | "Gujarati"> = {
   ENGLISH: "English",
   GUJARATI: "Gujarati",
 };
 
 /**
  * Auto-Translate & Save Both Languages — translates the form's question into
- * the opposite medium through the local OmniRoute gateway and creates BOTH
+ * the opposite medium through local Ollama and creates BOTH
  * records in one transaction under a single new translationGroupId, sharing
  * chapter/topic/difficulty/Bloom/type/marks (the counterpart taxonomy is
  * matched name → subject code → list position — see resolvePairTaxonomy).
@@ -416,8 +426,9 @@ export async function autoTranslateCreatePair(
   if (!srcTopic) return { success: false, error: "Topic not found under this chapter." };
 
   // ── Counterpart taxonomy in the opposite medium (name → code → position) ──
-  const targetMedium: Medium = data.medium === "ENGLISH" ? "GUJARATI" : "ENGLISH";
-  const targetLabel = MEDIUM_TEXT[targetMedium];
+  const targetMedium: "ENGLISH" | "GUJARATI" =
+    data.medium === "ENGLISH" ? "GUJARATI" : "ENGLISH";
+  const targetLabel = TRANSLATE_MEDIUM_TEXT[targetMedium];
   const pair = await resolvePairTaxonomy(session.schoolId, {
     classLevelId: srcSubject.classLevelId,
     sourceSubjectId: srcSubject.id,
@@ -467,7 +478,7 @@ export async function autoTranslateCreatePair(
     return { success: false, error: "Match pairs are required to auto-translate." };
   }
 
-  // ── Translate via the local OmniRoute gateway ──
+  // ── Translate via local Ollama ──
   let translated: TranslatedQuestion;
   try {
     translated = await translateQuestion({
@@ -483,7 +494,7 @@ export async function autoTranslateCreatePair(
     });
   } catch (err) {
     const message =
-      err instanceof OmniRouteError
+      err instanceof AiError
         ? err.message
         : "AI translation failed. Please try again.";
     return { success: false, error: message };
@@ -566,7 +577,7 @@ export async function autoTranslateCreatePair(
  * AI Generate Translation (edit mode) — translates an EXISTING, UNLINKED
  * question into the opposite medium and creates its counterpart in one
  * round-trip: counterpart taxonomy resolved server-side (name → subject
- * code → list position), content translated via OmniRoute, both rows joined
+ * code → list position), content translated via Ollama, both rows joined
  * under one translationGroupId. The source question stays where it is.
  */
 export async function aiCreateCounterpart(questionId: string): Promise<ActionState> {
@@ -587,8 +598,9 @@ export async function aiCreateCounterpart(questionId: string): Promise<ActionSta
     return { success: false, error: "Set a chapter on this question before generating its translation." };
   }
 
-  const targetMedium: Medium = q.medium === "ENGLISH" ? "GUJARATI" : "ENGLISH";
-  const targetLabel = MEDIUM_TEXT[targetMedium];
+  const targetMedium: "ENGLISH" | "GUJARATI" =
+    q.medium === "ENGLISH" ? "GUJARATI" : "ENGLISH";
+  const targetLabel = TRANSLATE_MEDIUM_TEXT[targetMedium];
   const sourceLabel = MEDIUM_TEXT[q.medium];
   const pair = await resolvePairTaxonomy(session.schoolId, {
     classLevelId: q.subject.classLevelId,
@@ -646,7 +658,7 @@ export async function aiCreateCounterpart(questionId: string): Promise<ActionSta
     return { success: false, error: "Choose a case-study format before generating the translation." };
   }
 
-  // ── Translate via the local OmniRoute gateway ──
+  // ── Translate via local Ollama ──
   let translated: TranslatedQuestion;
   try {
     translated = await translateQuestion({
@@ -660,7 +672,7 @@ export async function aiCreateCounterpart(questionId: string): Promise<ActionSta
     });
   } catch (err) {
     const message =
-      err instanceof OmniRouteError
+      err instanceof AiError
         ? err.message
         : "AI translation failed. Please try again.";
     return { success: false, error: message };
@@ -821,7 +833,13 @@ export async function retranslateCounterpart(questionId: string): Promise<Action
     return { success: false, error: "Match pairs are required to re-translate." };
   }
 
-  const targetLabel = MEDIUM_TEXT[counterpart.medium];
+  if (counterpart.medium === "HINDI") {
+    return {
+      success: false,
+      error: "AI translation currently supports English and Gujarati pairs only.",
+    };
+  }
+  const targetLabel = TRANSLATE_MEDIUM_TEXT[counterpart.medium];
   let translated: TranslatedQuestion;
   try {
     translated = await translateQuestion({
@@ -835,7 +853,7 @@ export async function retranslateCounterpart(questionId: string): Promise<Action
     });
   } catch (err) {
     const message =
-      err instanceof OmniRouteError
+      err instanceof AiError
         ? err.message
         : "AI translation failed. Please try again.";
     return { success: false, error: message };
@@ -1178,7 +1196,11 @@ export async function assignQuestionTeacher(
       type: "QUESTION_ASSIGNED",
       title: "A question was assigned to you for review",
       body: "Open your review queue to approve or reject it before it enters the question bank.",
-      data: { url: "/dashboard/teacher/questions/review", questionIds: [questionId] },
+      data: {
+        url: "/dashboard/teacher/questions/review",
+        mobilePath: "/review",
+        questionIds: [questionId],
+      },
     });
   }
 
@@ -1264,7 +1286,7 @@ export async function bulkAssignQuestionTeacher(
       type: "QUESTION_ASSIGNED",
       title: "Bulk question assignment",
       body: `${updated.count} new questions were assigned to your review queue.`,
-      data: { url: "/dashboard/teacher/questions/review" },
+      data: { url: "/dashboard/teacher/questions/review", mobilePath: "/review" },
     });
 
     return { success: true, message: `Successfully assigned ${updated.count} questions.` };

@@ -1,11 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { getActiveAiProvider, aiChat, aiStatus } from "@/lib/ai/provider";
-import { geminiChat, geminiStatus } from "@/lib/ai/gemini";
-import { openCodeChat, openCodeStatus } from "@/lib/ai/opencode";
-import { omniChat, omniStatus } from "@/lib/ai/omniroutes";
-import { AiError } from "@/lib/ai/types";
+import { ollamaChat, ollamaStatus } from "@/lib/ai/ollama";
+import { OllamaError } from "@/lib/ai/types";
 
-describe("AI Provider Architecture", () => {
+describe("Local Ollama AI Provider Architecture", () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
@@ -19,132 +17,22 @@ describe("AI Provider Architecture", () => {
   });
 
   describe("Provider resolution (getActiveAiProvider)", () => {
-    it("resolves to gemini when AI_PROVIDER is set to gemini", () => {
-      process.env.AI_PROVIDER = "gemini";
-      expect(getActiveAiProvider()).toBe("gemini");
-    });
-
-    it("resolves to gemini with case-insensitive / aliases", () => {
-      process.env.AI_PROVIDER = "  GOOGLE  ";
-      expect(getActiveAiProvider()).toBe("gemini");
-
-      process.env.AI_PROVIDER = "google-gemini";
-      expect(getActiveAiProvider()).toBe("gemini");
-    });
-
-    it("resolves to opencode when AI_PROVIDER is set to opencode or openai", () => {
-      process.env.AI_PROVIDER = "opencode";
-      expect(getActiveAiProvider()).toBe("opencode");
-
-      process.env.AI_PROVIDER = "openai";
-      expect(getActiveAiProvider()).toBe("opencode");
-    });
-
-    it("resolves to omniroute when AI_PROVIDER is set to omniroute", () => {
-      process.env.AI_PROVIDER = "omniroute";
-      expect(getActiveAiProvider()).toBe("omniroute");
-    });
-
-    it("defaults to omniroute when no provider or key is set", () => {
-      delete process.env.AI_PROVIDER;
-      delete process.env.GEMINI_API_KEY;
-      expect(getActiveAiProvider()).toBe("omniroute");
-    });
-
-    it("defaults to gemini if AI_PROVIDER is omitted but GEMINI_API_KEY is present", () => {
-      delete process.env.AI_PROVIDER;
-      process.env.GEMINI_API_KEY = "test-key";
-      expect(getActiveAiProvider()).toBe("gemini");
+    it("resolves to ollama", () => {
+      expect(getActiveAiProvider()).toBe("ollama");
     });
   });
 
-  describe("Google Gemini Provider", () => {
-    it("fails early when GEMINI_API_KEY is missing", async () => {
-      process.env.GEMINI_API_KEY = "";
-      await expect(
-        geminiChat({ system: "You are an assistant", user: "Hello" })
-      ).rejects.toThrow("GEMINI_API_KEY is not set");
-    });
-
-    it("reports offline status when GEMINI_API_KEY is missing", async () => {
-      process.env.GEMINI_API_KEY = "";
-      const status = await geminiStatus();
-      expect(status.online).toBe(false);
-      expect(status.provider).toBe("gemini");
-      expect(status.detail).toContain("needs GEMINI_API_KEY");
-    });
-
-    it("calls Google Gemini API with systemInstruction and JSON generationConfig", async () => {
-      process.env.GEMINI_API_KEY = "valid-key";
-      process.env.GEMINI_MODEL = "gemini-1.5-flash";
-
-      const mockResponse = {
-        candidates: [
-          {
-            content: {
-              parts: [{ text: '[{"questionText": "What is force?"}]' }],
-            },
-            finishReason: "STOP",
-          },
-        ],
-      };
-
-      const fetchSpy = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => mockResponse,
-      });
-      vi.stubGlobal("fetch", fetchSpy);
-
-      const result = await geminiChat({
-        system: "System prompt here",
-        user: "User prompt here",
-      });
-
-      expect(result).toBe('[{"questionText": "What is force?"}]');
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
-
-      const [calledUrl, calledOptions] = fetchSpy.mock.calls[0];
-      expect(calledUrl).toContain("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=valid-key");
-      const parsedBody = JSON.parse(calledOptions.body);
-      expect(parsedBody.systemInstruction.parts[0].text).toBe("System prompt here");
-      expect(parsedBody.contents[0].parts[0].text).toBe("User prompt here");
-      expect(parsedBody.generationConfig.responseMimeType).toBe("application/json");
-    });
-
-    it("handles Gemini safety blocks gracefully", async () => {
-      process.env.GEMINI_API_KEY = "valid-key";
-      const mockResponse = {
-        candidates: [
-          {
-            content: { parts: [] },
-            finishReason: "SAFETY",
-          },
-        ],
-      };
-
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockResolvedValue({
-          ok: true,
-          json: async () => mockResponse,
-        })
-      );
-
-      await expect(
-        geminiChat({ system: "", user: "test" })
-      ).rejects.toThrow("safety filters");
-    });
-  });
-
-  describe("OpenCode Provider", () => {
-    it("calls OpenAI-compatible /chat/completions endpoint", async () => {
-      process.env.OPENCODE_BASE_URL = "http://localhost:11434/v1";
-      process.env.OPENCODE_MODEL = "qwen2.5-coder";
+  describe("Ollama Provider Chat (ollamaChat)", () => {
+    it("calls Ollama /v1/chat/completions endpoint with formatted messages", async () => {
+      process.env.OLLAMA_BASE_URL = "http://localhost:11434";
+      process.env.OLLAMA_MODEL = "gemma3:4b";
 
       const mockResponse = {
         choices: [
           {
-            message: { content: '[{"questionText": "What is gravity?"}]' },
+            message: {
+              content: '[{"questionText": "What is chemical reaction?"}]',
+            },
           },
         ],
       };
@@ -155,38 +43,146 @@ describe("AI Provider Architecture", () => {
       });
       vi.stubGlobal("fetch", fetchSpy);
 
-      const result = await openCodeChat({
+      const result = await ollamaChat({
         system: "System instructions",
-        user: "Generate questions",
+        user: "Generate 1 question",
       });
 
-      expect(result).toBe('[{"questionText": "What is gravity?"}]');
-      expect(fetchSpy).toHaveBeenCalledWith(
-        "http://localhost:11434/v1/chat/completions",
-        expect.objectContaining({
-          method: "POST",
+      expect(result).toBe('[{"questionText": "What is chemical reaction?"}]');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      const [calledUrl, calledOptions] = fetchSpy.mock.calls[0];
+      expect(calledUrl).toBe("http://localhost:11434/v1/chat/completions");
+      expect(calledOptions.method).toBe("POST");
+
+      const body = JSON.parse(calledOptions.body);
+      expect(body.model).toBe("gemma3:4b");
+      expect(body.messages).toEqual([
+        { role: "system", content: "System instructions" },
+        { role: "user", content: "Generate 1 question" },
+      ]);
+    });
+
+    it("throws friendly error when Ollama returns non-ok status", async () => {
+      process.env.OLLAMA_BASE_URL = "http://localhost:11434";
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 500,
+          text: async () => "Internal server error in llama.cpp runner",
         })
       );
+
+      await expect(
+        ollamaChat({ system: "", user: "test" })
+      ).rejects.toThrow(/Ollama responded with HTTP 500/);
+    });
+
+    it("throws friendly error when Ollama returns empty response", async () => {
+      process.env.OLLAMA_BASE_URL = "http://localhost:11434";
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({ choices: [{ message: { content: "  " } }] }),
+        })
+      );
+
+      await expect(
+        ollamaChat({ system: "", user: "test" })
+      ).rejects.toThrow("Ollama returned an empty response.");
     });
   });
 
-  describe("aiChat delegation", () => {
-    it("routes through active provider dynamically", async () => {
-      process.env.AI_PROVIDER = "gemini";
-      process.env.GEMINI_API_KEY = "key";
+  describe("Ollama Status Probe (ollamaStatus)", () => {
+    it("reports online and ready when model is in /api/tags", async () => {
+      process.env.OLLAMA_BASE_URL = "http://localhost:11434";
+      process.env.OLLAMA_MODEL = "gemma3:4b";
 
       vi.stubGlobal(
         "fetch",
         vi.fn().mockResolvedValue({
           ok: true,
           json: async () => ({
-            candidates: [{ content: { parts: [{ text: "Gemini response" }] } }],
+            models: [{ name: "gemma3:4b" }, { name: "llama3.2:latest" }],
+          }),
+        })
+      );
+
+      const status = await ollamaStatus();
+      expect(status.online).toBe(true);
+      expect(status.provider).toBe("ollama");
+      expect(status.model).toBe("gemma3:4b");
+      expect(status.detail).toBe("ready");
+    });
+
+    it("reports warning when configured model is not installed", async () => {
+      process.env.OLLAMA_BASE_URL = "http://localhost:11434";
+      process.env.OLLAMA_MODEL = "deepseek-r1:7b";
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({
+            models: [{ name: "gemma3:4b" }],
+          }),
+        })
+      );
+
+      const status = await ollamaStatus();
+      expect(status.online).toBe(true);
+      expect(status.detail).toContain('model "deepseek-r1:7b" not found');
+    });
+
+    it("reports offline when connection is refused", async () => {
+      process.env.OLLAMA_BASE_URL = "http://localhost:11434";
+
+      const connError = new Error("connect ECONNREFUSED 127.0.0.1:11434");
+      (connError as unknown as { code: string }).code = "ECONNREFUSED";
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockRejectedValue(connError)
+      );
+
+      const status = await ollamaStatus();
+      expect(status.online).toBe(false);
+      expect(status.detail).toContain("connection refused");
+    });
+  });
+
+  describe("aiChat delegation", () => {
+    it("routes through ollamaChat automatically", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({
+            choices: [{ message: { content: "delegated response" } }],
           }),
         })
       );
 
       const res = await aiChat({ system: "sys", user: "usr" });
-      expect(res).toBe("Gemini response");
+      expect(res).toBe("delegated response");
+    });
+
+    it("routes aiStatus through ollamaStatus", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({
+            models: [{ name: "gemma3:4b" }],
+          }),
+        })
+      );
+
+      const res = await aiStatus();
+      expect(res.provider).toBe("ollama");
+      expect(res.online).toBe(true);
     });
   });
 });

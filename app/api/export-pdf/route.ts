@@ -22,7 +22,6 @@ import {
   mcqOptionsLayout,
   parseMcqLayout,
   parseMcqOptions,
-  parseNumericAnswer,
   resolveAnswerKeyDisplay,
   resolveAnswerKeyForGrid,
 } from "@/lib/question-options";
@@ -38,6 +37,8 @@ import {
   setLabel,
 } from "@/lib/paper-sets";
 import katex from "katex";
+
+import { verifyMobileExportToken } from "@/lib/mobile-export-token";
 
 // ============================================================
 //  POST /api/export-pdf
@@ -55,19 +56,27 @@ import katex from "katex";
 //  own answer key, solution and OMR sheet inside the one document.
 // ============================================================
 
-export async function POST(request: NextRequest) {
+type PdfExportInput = {
+  paperId: string;
+  schoolId: string;
+  includeAnswerKey?: boolean;
+  pageOverrides?: PageConfig;
+  documentType?: unknown;
+  setCount?: number;
+  setIndex?: number | null;
+};
+
+async function runPdfExport(input: PdfExportInput): Promise<Response> {
   try {
-    // ── Auth: require session + tenant scoping ──
-    const session = await requireSession();
-    const body = await request.json();
     const {
       paperId,
+      schoolId,
       includeAnswerKey = false,
       pageOverrides,
       documentType: rawDocumentType,
       setCount: rawSetCount,
       setIndex: rawSetIndex,
-    } = body;
+    } = input;
     const documentType: PaperDocumentType = isPaperDocumentType(rawDocumentType)
       ? rawDocumentType
       : "paper";
@@ -78,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     // Fetch the paper — scoped to the authenticated user's school
     const paper = await prisma.paper.findFirst({
-      where: { id: paperId, schoolId: session.schoolId },
+      where: { id: paperId, schoolId },
       select: {
         id: true,
         title: true,
@@ -193,6 +202,45 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    // �� Auth: require session + tenant scoping ��
+    const session = await requireSession();
+    const body = await request.json();
+    return runPdfExport({ ...body, schoolId: session.schoolId });
+  } catch (error) {
+    console.error("PDF export error:", error);
+    const message = error instanceof Error ? error.message : "";
+    if (message.startsWith("Unauthorized")) {
+      return NextResponse.json({ error: "Sign in to export papers." }, { status: 401 });
+    }
+    if (message.startsWith("Forbidden")) {
+      return NextResponse.json({ error: "You cannot export papers." }, { status: 403 });
+    }
+    return NextResponse.json(
+      { error: "Failed to generate PDF. Please try again." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET(request: NextRequest) {
+  const token = new URL(request.url).searchParams.get("token");
+  const payload = verifyMobileExportToken(token);
+  if (!payload || payload.format !== "pdf") {
+    return NextResponse.json({ error: "This download link is invalid or expired." }, { status: 401 });
+  }
+
+  return runPdfExport({
+    paperId: payload.paperId,
+    schoolId: payload.schoolId,
+    includeAnswerKey: payload.includeAnswerKey,
+    documentType: payload.documentType,
+    setCount: payload.setCount,
+    setIndex: payload.setIndex,
+  });
 }
 
 // ============================================================
@@ -405,18 +453,18 @@ export function buildPaperHTML(
 
   // Header: the school's reusable header design (canvas or rows) is the single
   // source of truth for every paper. Fall back to the legacy schoolHeader text,
-  const pageConfigObj = (paper.pageConfig && typeof paper.pageConfig === "object" ? paper.pageConfig : {}) as Record<string, unknown>;
-  const wizardState = (pageConfigObj.wizardState && typeof pageConfigObj.wizardState === "object" ? pageConfigObj.wizardState : undefined) as Record<string, unknown> | undefined;
+  const persistedPageConfig = normalizePageConfig(paper.pageConfig);
+  const wizardState = persistedPageConfig.wizardState ?? pageConfig.wizardState;
 
   const ctx = buildHeaderContext({
     paperTitle: paper.title,
     date: paper.createdAt,
-    className: (wizardState?.vidyadhishHeader as any)?.className || paper.subject?.classLevel?.name || "",
+    className: wizardState?.vidyadhishHeader?.className || paper.subject?.classLevel?.name || "",
     subjectName: paper.subject?.name ?? "",
     totalMarks: paper.totalMarks,
     duration: paper.duration,
     school: {
-      name: (wizardState?.vidyadhishHeader as any)?.schoolName || paper.school?.name || "",
+      name: wizardState?.vidyadhishHeader?.schoolName || paper.school?.name || "",
       logoUrl: paper.school?.logoUrl ?? null,
       address: paper.school?.address ?? null,
       phone: paper.school?.phone ?? null,
@@ -433,13 +481,8 @@ export function buildPaperHTML(
     // 1. If the paper has an explicit headerConfig (e.g. Vidyadhish Grid Table saved from Step 5),
     // or if the wizard history records vidyadhishHeader, construct/use that canvas layout first!
     let effectiveHeaderConfig = paper.headerConfig;
-    if (
-      !effectiveHeaderConfig &&
-      wizardState?.headerStyle === "vidyadhish" &&
-      wizardState.vidyadhishHeader &&
-      typeof wizardState.vidyadhishHeader === "object"
-    ) {
-      effectiveHeaderConfig = buildVidyadhishHeaderConfig(wizardState.vidyadhishHeader as any);
+    if (!effectiveHeaderConfig && wizardState?.headerStyle === "vidyadhish" && wizardState.vidyadhishHeader) {
+      effectiveHeaderConfig = buildVidyadhishHeaderConfig(wizardState.vidyadhishHeader);
     }
 
     // Candidate hierarchy:
@@ -479,19 +522,6 @@ export function buildPaperHTML(
   const setBadgeHTML = setBadge
     ? `<div class="set-badge"><span>SET ${escapeHTML(setBadge)}</span></div>`
     : "";
-
-  // ── Which document are we rendering? ──
-  // The answer key and the solution are exported as their own files, so they
-  // replace the paper body entirely — only the header, page setup and footer
-  // are shared with the paper.
-  const documentLabel =
-    documentType === "paper"
-      ? ""
-      : documentType === "answer-key"
-        ? "Answer Key"
-        : documentType === "solution"
-          ? "Solution"
-          : "OMR sheet";
 
   const paperBodyHTML = `
     <!-- Instructions -->
@@ -1772,7 +1802,7 @@ async function generatePDF(
       `<svg viewBox="0 0 10 10" preserveAspectRatio="none" style="position:absolute;${edge}:0;left:0;width:${size}mm;height:${size}mm;"><rect width="10" height="10" fill="#000"/></svg>` +
       `<svg viewBox="0 0 10 10" preserveAspectRatio="none" style="position:absolute;${edge}:0;right:0;width:${size}mm;height:${size}mm;"><rect width="10" height="10" fill="#000"/></svg>`;
 
-    const customFooterText = escapeHTML(String((pageConfig as any).customFooter || ""));
+    const customFooterText = escapeHTML(pageConfig.customFooter || "");
 
     const footerTemplate = isOmr
       ? `<div style="position:relative;width:100%;font-size:8pt;color:#999;padding:0 ${Math.max(margins.right, 8)}mm 0 ${Math.max(margins.left, 8)}mm;display:flex;justify-content:space-between;">` +

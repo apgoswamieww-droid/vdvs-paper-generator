@@ -81,7 +81,7 @@ export const AVAILABLE_MODULES: Record<ModuleId, ModuleMeta> = {
   ai_generator: {
     id: "ai_generator",
     name: "AI Question Generator",
-    description: "Generate syllabus-aligned questions using Google Gemini AI with teacher review queue.",
+    description: "Generate syllabus-aligned questions using AI with teacher review queue.",
     category: "authoring",
     minTier: "STARTER",
   },

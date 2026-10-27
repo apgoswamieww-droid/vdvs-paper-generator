@@ -97,6 +97,7 @@ const DIFFICULTIES = ["EASY", "MEDIUM", "HARD"];
 const MEDIUM_LABELS: Record<string, string> = {
   ENGLISH: "English",
   GUJARATI: "Gujarati",
+  HINDI: "Hindi",
 };
 
 export function QuestionsClient({

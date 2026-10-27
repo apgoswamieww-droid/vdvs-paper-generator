@@ -11,6 +11,7 @@ import {
   isPaperDocumentType,
   type PaperDocumentType,
 } from "@/lib/paper-document";
+import { verifyMobileExportToken } from "@/lib/mobile-export-token";
 
 // ============================================================
 //  POST /api/export-docx
@@ -25,17 +26,25 @@ import {
 //  dependency — the OOXML package is assembled in lib/docx.ts.
 // ============================================================
 
-export async function POST(request: NextRequest) {
+type DocxExportInput = {
+  paperId: string;
+  schoolId: string;
+  includeAnswerKey?: boolean;
+  pageOverrides?: PageConfig;
+  documentType?: unknown;
+  setCount?: number;
+};
+
+async function runDocxExport(input: DocxExportInput): Promise<Response> {
   try {
-    const session = await requireSession();
-    const body = await request.json();
     const {
       paperId,
+      schoolId,
       includeAnswerKey = false,
       pageOverrides,
       documentType: rawDocumentType,
       setCount: rawSetCount,
-    } = body;
+    } = input;
     const documentType: PaperDocumentType = isPaperDocumentType(rawDocumentType)
       ? rawDocumentType
       : "paper";
@@ -55,7 +64,7 @@ export async function POST(request: NextRequest) {
     }
 
     const paper = await prisma.paper.findFirst({
-      where: { id: paperId, schoolId: session.schoolId },
+      where: { id: paperId, schoolId },
       select: {
         id: true,
         title: true,
@@ -118,17 +127,11 @@ export async function POST(request: NextRequest) {
     const setCount = normalizeSetCount(rawSetCount ?? paper.setCount);
 
     // Heading: the paper's own headerConfig/vidyadhish wins, then chosen template, then school default.
-    const pageConfigObj = (paper.pageConfig && typeof paper.pageConfig === "object" ? paper.pageConfig : {}) as Record<string, unknown>;
-    const wizardState = (pageConfigObj.wizardState && typeof pageConfigObj.wizardState === "object" ? pageConfigObj.wizardState : undefined) as Record<string, unknown> | undefined;
+    const wizardState = pageConfig.wizardState;
 
     let effectiveHeaderConfig = paper.headerConfig;
-    if (
-      !effectiveHeaderConfig &&
-      wizardState?.headerStyle === "vidyadhish" &&
-      wizardState.vidyadhishHeader &&
-      typeof wizardState.vidyadhishHeader === "object"
-    ) {
-      effectiveHeaderConfig = buildVidyadhishHeaderConfig(wizardState.vidyadhishHeader as any);
+    if (!effectiveHeaderConfig && wizardState?.headerStyle === "vidyadhish" && wizardState.vidyadhishHeader) {
+      effectiveHeaderConfig = buildVidyadhishHeaderConfig(wizardState.vidyadhishHeader);
     }
 
     const headerConfig = effectiveHeaderConfig ?? paper.headerTemplate?.config ?? paper.school?.headerConfig ?? null;
@@ -176,6 +179,43 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const session = await requireSession();
+    const body = await request.json();
+    return runDocxExport({ ...body, schoolId: session.schoolId });
+  } catch (error) {
+    console.error("DOCX export error:", error);
+    const message = error instanceof Error ? error.message : "";
+    if (message.startsWith("Unauthorized")) {
+      return NextResponse.json({ error: "Sign in to export papers." }, { status: 401 });
+    }
+    if (message.startsWith("Forbidden")) {
+      return NextResponse.json({ error: "You cannot export papers." }, { status: 403 });
+    }
+    return NextResponse.json(
+      { error: "Failed to generate the Word file. Please try again." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function GET(request: NextRequest) {
+  const token = new URL(request.url).searchParams.get("token");
+  const payload = verifyMobileExportToken(token);
+  if (!payload || payload.format !== "docx") {
+    return NextResponse.json({ error: "This download link is invalid or expired." }, { status: 401 });
+  }
+
+  return runDocxExport({
+    paperId: payload.paperId,
+    schoolId: payload.schoolId,
+    includeAnswerKey: payload.includeAnswerKey,
+    documentType: payload.documentType,
+    setCount: payload.setCount,
+  });
 }
 
 // ============================================================

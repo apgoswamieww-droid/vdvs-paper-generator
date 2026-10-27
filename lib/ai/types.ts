@@ -9,7 +9,22 @@ export class AiError extends Error {
   }
 }
 
-export type AiProviderType = "gemini" | "omniroute" | "opencode";
+export class OllamaError extends AiError {
+  constructor(message: string) {
+    super(message);
+    this.name = "OllamaError";
+  }
+}
+
+// For backwards compatibility during transition
+export class OmniRouteError extends AiError {
+  constructor(message: string) {
+    super(message);
+    this.name = "OmniRouteError";
+  }
+}
+
+export type AiProviderType = "ollama";
 
 export type AiChatOptions = {
   system: string;

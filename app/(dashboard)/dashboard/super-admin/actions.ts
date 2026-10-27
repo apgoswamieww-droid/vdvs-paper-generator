@@ -235,7 +235,7 @@ export async function onboardSchool(raw: unknown): Promise<OnboardResult> {
       });
 
       return createdSchool;
-    });
+    }, { maxWait: 15000, timeout: 60000 });
 
     revalidatePath("/dashboard/super-admin");
 
@@ -256,8 +256,9 @@ export async function onboardSchool(raw: unknown): Promise<OnboardResult> {
       emailStatus: email.status,
       emailReason: email.status === "sent" ? undefined : email.reason,
     };
-  } catch {
-    return { success: false, error: "Could not onboard the school. Please try again." };
+  } catch (err: any) {
+    console.error("[onboardSchool error]:", err);
+    return { success: false, error: err?.message || "Could not onboard the school. Please try again." };
   }
 }
 
@@ -282,8 +283,9 @@ export async function setSchoolStatus(input: { schoolId: string; isActive: boole
     });
     revalidatePath("/dashboard/super-admin");
     return { success: true, schoolId: school.id, isActive: school.isActive };
-  } catch {
-    return { success: false, error: "Could not update the school." };
+  } catch (err: any) {
+    console.error("[setSchoolStatus error]:", err);
+    return { success: false, error: err?.message || "Could not update the school." };
   }
 }
 
@@ -419,7 +421,7 @@ export async function getSchoolDetail(schoolId: string): Promise<SchoolDetail | 
 //  Edit a school tenant — the super-admin "Edit" dialog
 // ─────────────────────────────────────────────────────────
 const BOARDS = ["GSEB", "CBSE"] as const;
-const MEDIUMS = ["ENGLISH", "GUJARATI"] as const;
+const MEDIUMS = ["ENGLISH", "GUJARATI", "HINDI"] as const;
 
 const updateSchoolSchema = z.object({
   id: z.string().min(1, "School id is required."),
@@ -442,7 +444,13 @@ const updateSchoolSchema = z.object({
   allowSelfRegistration: z.boolean(),
   teacherCanEdit: z.boolean(),
   mediums: z.array(z.enum(MEDIUMS)).min(1, "Select at least one medium."),
-  adminEmail: z.string().trim().toLowerCase().email("Enter a valid email address.").optional(),
+  adminEmail: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Enter a valid email address.")
+    .nullish()
+    .or(z.literal("")),
 });
 
 export type UpdateSchoolResult = {
@@ -483,8 +491,13 @@ export async function updateSchool(raw: unknown): Promise<UpdateSchoolResult> {
       }
     }
 
+    const adminEmail =
+      input.adminEmail && input.adminEmail.trim()
+        ? input.adminEmail.trim().toLowerCase()
+        : undefined;
+
     const primaryAdmin =
-      input.adminEmail !== undefined
+      adminEmail !== undefined
         ? await prisma.user.findFirst({
             where: { schoolId: input.id, role: "SCHOOL_ADMIN" },
             orderBy: { createdAt: "asc" },
@@ -492,62 +505,66 @@ export async function updateSchool(raw: unknown): Promise<UpdateSchoolResult> {
           })
         : null;
 
-    if (input.adminEmail !== undefined && !primaryAdmin) {
+    if (adminEmail !== undefined && !primaryAdmin) {
       return {
         success: false,
         error: "This school has no admin account yet, so its email can't be edited.",
       };
     }
 
-    if (primaryAdmin && input.adminEmail !== undefined) {
+    if (primaryAdmin && adminEmail !== undefined && adminEmail !== primaryAdmin.email) {
       const taken = await prisma.user.findUnique({
-        where: { email: input.adminEmail },
+        where: { email: adminEmail },
         select: { id: true },
       });
       if (taken && taken.id !== primaryAdmin.id) {
         return {
           success: false,
-          error: `The email "${input.adminEmail}" is already registered on another account.`,
+          error: `The email "${adminEmail}" is already registered on another account.`,
         };
       }
     }
 
-    const school = await prisma.$transaction(async (tx) => {
-      const updated = await tx.school.update({
-        where: { id: input.id },
-        data: {
-          name: input.name,
-          slug: input.slug,
-          logoUrl: input.logoUrl || null,
-          address: input.address || null,
-          phone: input.phone || null,
-          website: input.website || null,
-          planTier: input.planTier,
-          isActive: input.isActive,
-          board: input.board,
-          academicYear: input.academicYear || null,
-          watermarkText: input.watermarkText || null,
-          defaultInstructions: input.defaultInstructions || null,
-          allowSelfRegistration: input.allowSelfRegistration,
-          teacherCanEdit: input.teacherCanEdit,
-          mediums: input.mediums,
-        },
-      });
-
-      if (primaryAdmin && input.adminEmail !== undefined) {
-        await tx.user.update({
-          where: { id: primaryAdmin.id },
-          data: { email: input.adminEmail },
+    const school = await prisma.$transaction(
+      async (tx) => {
+        const updated = await tx.school.update({
+          where: { id: input.id },
+          data: {
+            name: input.name,
+            slug: input.slug,
+            logoUrl: input.logoUrl || null,
+            address: input.address || null,
+            phone: input.phone || null,
+            website: input.website || null,
+            planTier: input.planTier,
+            isActive: input.isActive,
+            board: input.board,
+            academicYear: input.academicYear || null,
+            watermarkText: input.watermarkText || null,
+            defaultInstructions: input.defaultInstructions || null,
+            allowSelfRegistration: input.allowSelfRegistration,
+            teacherCanEdit: input.teacherCanEdit,
+            mediums: input.mediums,
+          },
         });
-      }
 
-      return updated;
-    });
+        if (primaryAdmin && adminEmail !== undefined && adminEmail !== primaryAdmin.email) {
+          await tx.user.update({
+            where: { id: primaryAdmin.id },
+            data: { email: adminEmail },
+          });
+        }
+
+        return updated;
+      },
+      { maxWait: 15000, timeout: 60000 }
+    );
 
     revalidatePath("/dashboard/super-admin");
     return { success: true, school: { id: school.id, name: school.name, slug: school.slug } };
-  } catch {
-    return { success: false, error: "Could not update the school." };
+  } catch (err: any) {
+    console.error("[updateSchool error]:", err);
+    return { success: false, error: err?.message || "Could not update the school." };
   }
 }
 

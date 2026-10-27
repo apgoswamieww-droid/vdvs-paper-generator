@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSession } from "@/lib/session";
-import { OmniRouteError } from "@/lib/ai/omniroutes";
+import { AiError } from "@/lib/ai/provider";
 import { translateQuestion } from "@/lib/ai/translate-question";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // ------------------------------------------------------------------
 //  POST /api/ai/translate-question
 //  Stateless English ⇄ Gujarati translation of one question's content
-//  via the local OmniRoute gateway. Creates nothing — persistence is
+//  via local Ollama. Creates nothing — persistence is
 //  the autoTranslateCreatePair server action's job.
 // ------------------------------------------------------------------
 
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, translated });
   } catch (err) {
     const message =
-      err instanceof OmniRouteError ? err.message : "AI translation failed unexpectedly.";
+      err instanceof AiError ? err.message : "AI translation failed unexpectedly.";
     return NextResponse.json({ ok: false, error: message }, { status: 502 });
   }
 }

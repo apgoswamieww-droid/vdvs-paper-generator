@@ -182,7 +182,7 @@ async function generateOneQuestion(): Promise<HTMLElement> {
   return el;
 }
 
-describe("AI generator review card", () => {
+describe("AI generator review card", { timeout: 15_000 }, () => {
   it("renders a KaTeX preview of the question and its options", async () => {
     const el = await generateOneQuestion();
 

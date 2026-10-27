@@ -68,7 +68,18 @@ describe("unauthenticated requests", () => {
   });
 
   it("lets public paths through", () => {
-    for (const p of ["/login", "/register", "/api/auth/session", "/api/health", "/api/app/init", "/favicon.ico"]) {
+    for (const p of [
+      "/login",
+      "/register",
+      "/api/auth/session",
+      "/api/health",
+      "/api/app/init",
+      "/api/app/branding",
+      "/api/app/teacher/dashboard",
+      "/api/export-pdf",
+      "/api/export-docx",
+      "/favicon.ico",
+    ]) {
       expect(passesThrough(p), `${p} should be public`).toBe(true);
     }
   });

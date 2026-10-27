@@ -84,7 +84,7 @@ export function RecentQuestions({
                     {TYPE_LABELS[q.questionType] ?? q.questionType}
                   </span>
                   <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                    {q.medium === "ENGLISH" ? "En" : "Gu"}
+                    {q.medium === "ENGLISH" ? "En" : q.medium === "HINDI" ? "Hi" : "Gu"}
                   </span>
                   <span className="text-[10px] text-muted-foreground">{q.marks} mark</span>
                 </div>

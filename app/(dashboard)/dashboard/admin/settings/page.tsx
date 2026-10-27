@@ -58,7 +58,7 @@ export default async function AdminSettingsPage({
         website: school.website ?? "",
         logoUrl: school.logoUrl ?? "",
         academicYear: school.academicYear ?? "",
-        mediums: school.mediums as ("ENGLISH" | "GUJARATI")[],
+        mediums: school.mediums as ("ENGLISH" | "GUJARATI" | "HINDI")[],
         allowSelfRegistration: school.allowSelfRegistration,
         teacherCanEdit: school.teacherCanEdit,
         planTier: school.planTier,

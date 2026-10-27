@@ -31,7 +31,7 @@ export type SchoolSettingsValue = {
   website: string;
   logoUrl: string;
   academicYear: string;
-  mediums: ("ENGLISH" | "GUJARATI")[];
+  mediums: ("ENGLISH" | "GUJARATI" | "HINDI")[];
 
   allowSelfRegistration: boolean;
   teacherCanEdit: boolean;
@@ -47,6 +47,7 @@ const BOARDS = [
 const MEDIUM_OPTIONS = [
   { value: "ENGLISH", label: "English" },
   { value: "GUJARATI", label: "Gujarati" },
+  { value: "HINDI", label: "Hindi" },
 ] as const;
 
 const CHANNELS: { key: "inApp" | "push" | "email"; label: string; hint: string }[] = [

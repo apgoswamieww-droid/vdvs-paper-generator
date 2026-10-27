@@ -536,10 +536,18 @@ export function ImportDialog({
                           <TableCell
                             className={cn(
                               "font-[Nunito] text-[11px]",
-                              r.medium === "GUJARATI" ? "text-amber-400" : "text-muted-foreground"
+                              r.medium === "GUJARATI"
+                                ? "text-amber-400"
+                                : r.medium === "HINDI"
+                                  ? "text-pink-400"
+                                  : "text-muted-foreground"
                             )}
                           >
-                            {r.medium === "GUJARATI" ? "Gujarati" : "English"}
+                            {r.medium === "GUJARATI"
+                              ? "Gujarati"
+                              : r.medium === "HINDI"
+                                ? "Hindi"
+                                : "English"}
                           </TableCell>
                         </TableRow>
                       ))}

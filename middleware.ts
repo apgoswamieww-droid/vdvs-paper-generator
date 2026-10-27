@@ -64,6 +64,10 @@ export default auth((req) => {
     "/api/auth",
     "/api/health",
     "/api/app/init", // mobile boot check — version gates + maintenance flag
+    "/api/app/branding", // mobile school-code validation + white-label branding
+    "/api/app/teacher", // mobile teacher workspace — Bearer token enforced in-route
+    "/api/export-pdf", // signed mobile download token verified in-route; POST still checks session
+    "/api/export-docx", // signed mobile download token verified in-route; POST still checks session
     "/_next",
     "/favicon.ico",
   ];

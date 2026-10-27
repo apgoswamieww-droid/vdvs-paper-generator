@@ -77,6 +77,7 @@ const TYPE_LABELS: Record<string, string> = {
 const MEDIUM_LABELS: Record<string, string> = {
   ENGLISH: "English",
   GUJARATI: "Gujarati",
+  HINDI: "Hindi",
 };
 
 // Types whose answer key / explanation are language-dependent — for these,
@@ -717,12 +718,42 @@ export function QuestionForm({
       return;
     }
 
-    // Save & New → keep the page, reset everything
+    // Save & New → keep taxonomy & filter selections (Medium, Class, Subject, Chapter, Topic, Type, Difficulty, Marks, Bloom),
+    // and reset only the question content fields (question, options, layout, answer, explanation, tags, previous year tag).
     if (!editing && submitModeRef.current === "saveNew") {
-      reset();
-      setClassIdState("");
+      reset({
+        medium: values.medium,
+        subjectId: values.subjectId,
+        chapterId: values.chapterId,
+        topicId: values.topicId,
+        questionType: values.questionType,
+        difficulty: values.difficulty,
+        bloomLevel: values.bloomLevel,
+        marks: values.marks,
+        caseStudyFormat: values.caseStudyFormat,
+        questionText: "",
+        answerKey: "",
+        explanation: "",
+        tags: [],
+        previousYearTag: "",
+        options: [
+          { label: "A", text: "", isCorrect: true },
+          { label: "B", text: "", isCorrect: false },
+          { label: "C", text: "", isCorrect: false },
+          { label: "D", text: "", isCorrect: false },
+        ],
+        matchPairs: [
+          { left: "", right: "" },
+          { left: "", right: "" },
+        ],
+        layout: "auto",
+      } as unknown as QuestionFormInput);
+      // Do NOT clear classIdState so Class remains selected!
+      setClassError(null);
+      setServerError(null);
       setLinkParent(null);
       cancelLinkSearch();
+      setPairUnlinked(false);
       toast.success("Saved. Ready for the next question.");
       onSaved?.();
       return;

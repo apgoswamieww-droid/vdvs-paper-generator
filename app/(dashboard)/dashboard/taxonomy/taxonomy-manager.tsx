@@ -57,6 +57,7 @@ import {
 const MEDIUM_OPTIONS = [
   { value: "ENGLISH", label: "English" },
   { value: "GUJARATI", label: "Gujarati" },
+  { value: "HINDI", label: "Hindi" },
 ];
 
 type Entity = "class" | "subject" | "chapter" | "topic";
@@ -289,7 +290,7 @@ function Column({
             >
               {n.name}
               {n.code ? <span className="ml-2 text-xs text-muted-foreground">{n.code}</span> : null}
-              {n.medium ? <span className="ml-2 text-[10px] text-muted-foreground">{n.medium === "GUJARATI" ? "GJ" : "EN"}</span> : null}
+              {n.medium ? <span className="ml-2 text-[10px] text-muted-foreground">{n.medium === "GUJARATI" ? "GJ" : n.medium === "HINDI" ? "HI" : "EN"}</span> : null}
             </button>
             <div className="flex opacity-0 transition group-hover:opacity-100">
               <Button

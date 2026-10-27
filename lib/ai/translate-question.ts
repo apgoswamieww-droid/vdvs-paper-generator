@@ -1,5 +1,5 @@
 // ============================================================
-//  Question translation — bilingual pair generation via OmniRoute.
+//  Question translation — bilingual pair generation via Ollama.
 //
 //  Shared by the /api/ai/translate-question route and the
 //  autoTranslateCreatePair server action: one English⇄Gujarati
@@ -60,11 +60,11 @@ export type TranslateQuestionInput = {
 function stripFencedJson(content: string): string {
   const text = content.trim();
   const fences = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fences) return fences[1]!.trim();
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start !== -1 && end > start) return text.slice(start, end + 1);
-  return text;
+  const target = (fences ? fences[1] : text).trim();
+  const start = target.indexOf("{");
+  const end = target.lastIndexOf("}");
+  if (start !== -1 && end > start) return target.slice(start, end + 1);
+  return target;
 }
 
 export async function translateQuestion(
@@ -82,11 +82,18 @@ export async function translateQuestion(
     system: TRANSLATE_SYSTEM_PROMPT.replaceAll("{{TARGET}}", input.targetLanguage),
     user: `Question type: ${input.questionType}\nTarget language: ${input.targetLanguage}\nTranslate the question below into ${input.targetLanguage}:\n${JSON.stringify(payload)}`,
     temperature: 0.2,
+    jsonMode: true,
   });
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(stripFencedJson(content));
+    let cleaned = stripFencedJson(content);
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      cleaned = cleaned.replace(/,\s*([\]}])/g, "$1");
+      parsed = JSON.parse(cleaned);
+    }
   } catch {
     throw new AiError(
       "AI translation returned an unreadable response. Please try again."
