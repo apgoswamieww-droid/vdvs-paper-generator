@@ -14,8 +14,12 @@ import { updateMyProfile, changeMyPassword } from "./actions";
 
 export function ProfileClient({
   profile,
+  forcePasswordChange = false,
+  userRole,
 }: {
   profile: { name: string; email: string; avatarUrl: string; memberSince: number };
+  forcePasswordChange?: boolean;
+  userRole?: string;
 }) {
   const router = useRouter();
   const { update } = useSession();
@@ -89,6 +93,14 @@ export function ProfileClient({
     setNewPassword("");
     setConfirmPassword("");
     toast.success("Password changed successfully.");
+    try {
+      await update({ mustChangePassword: false });
+    } catch {
+      // session refresh is best-effort
+    }
+    router.refresh();
+    const destination = userRole === "STUDENT" ? "/dashboard/student" : "/dashboard";
+    router.push(destination);
   }
 
   return (
@@ -154,11 +166,26 @@ export function ProfileClient({
       </Card>
 
       {/* ── Change password ── */}
-      <Card className="border-border/50 h-fit">
+      <Card
+        className={`border-border/50 h-fit ${
+          forcePasswordChange
+            ? "border-amber-500/60 ring-2 ring-amber-500/20 shadow-md"
+            : ""
+        }`}
+      >
         <CardHeader>
-          <CardTitle className="font-[Rasa] text-lg font-semibold">Change Password</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="font-[Rasa] text-lg font-semibold">Change Password</CardTitle>
+            {forcePasswordChange && (
+              <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                Action Required
+              </span>
+            )}
+          </div>
           <CardDescription className="font-[Nunito] text-xs">
-            Use a strong password you don&apos;t reuse elsewhere.
+            {forcePasswordChange
+              ? "Please enter your initial temporary password and create a new personal password."
+              : "Use a strong password you don't reuse elsewhere."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -213,7 +240,21 @@ export function ProfileClient({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 border-t border-border/50 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-4">
+              {forcePasswordChange ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() =>
+                    router.push(userRole === "STUDENT" ? "/dashboard/student" : "/dashboard")
+                  }
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Skip for now & go to Dashboard →
+                </Button>
+              ) : (
+                <div />
+              )}
               <Button type="submit" disabled={savingPassword} className="gap-1.5 font-[Nunito]">
                 <KeyRound className="h-4 w-4" />
                 {savingPassword ? "Updating…" : "Change password"}

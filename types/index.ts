@@ -45,6 +45,7 @@ export interface SessionUser {
   schoolRoleId?: string | null;
   roleName?: string | null;
   permissions?: string[];
+  mustChangePassword?: boolean;
 }
 
 // ============================================================

@@ -218,7 +218,7 @@ describe("STUDENT boundaries", () => {
 // ------------------------------------------------------------------
 
 describe("mustChangePassword lock", () => {
-  it("funnels every dashboard route to /dashboard/settings?force=1", () => {
+  it("funnels unpermitted dashboard routes to /dashboard/settings?force=1", () => {
     const target = redirectsTo("/dashboard/papers", asUser("STUDENT", { mustChangePassword: true }));
     expect(target.pathname).toBe("/dashboard/settings");
     expect(target.searchParams.get("force")).toBe("1");
@@ -226,6 +226,15 @@ describe("mustChangePassword lock", () => {
 
   it("still allows the settings page itself", () => {
     expect(passesThrough("/dashboard/settings?force=1", asUser("STUDENT", { mustChangePassword: true }))).toBe(true);
+  });
+
+  it("allows student dashboard to open directly without redirect trap", () => {
+    expect(passesThrough("/dashboard/student", asUser("STUDENT", { mustChangePassword: true }))).toBe(true);
+  });
+
+  it("redirects generic /dashboard to /dashboard/student for students", () => {
+    const target = redirectsTo("/dashboard", asUser("STUDENT", { mustChangePassword: true }));
+    expect(target.pathname).toBe("/dashboard/student");
   });
 
   it("does not leak the settings page as callbackUrl-free public path", () => {

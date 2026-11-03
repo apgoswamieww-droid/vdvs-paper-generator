@@ -16,6 +16,7 @@ type AuthSessionUser = {
   schoolRoleId?: string | null;
   roleName?: string | null;
   permissions?: string[] | null;
+  mustChangePassword?: boolean | null;
 };
 
 /**
@@ -37,6 +38,7 @@ export async function getSession(): Promise<SessionUser | null> {
     schoolRoleId: user.schoolRoleId ?? null,
     roleName: user.roleName ?? null,
     permissions: Array.isArray(user.permissions) ? user.permissions : [],
+    mustChangePassword: user.mustChangePassword === true,
   } as SessionUser;
 }
 

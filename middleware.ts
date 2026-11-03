@@ -66,6 +66,7 @@ export default auth((req) => {
     "/api/app/init", // mobile boot check — version gates + maintenance flag
     "/api/app/branding", // mobile school-code validation + white-label branding
     "/api/app/teacher", // mobile teacher workspace — Bearer token enforced in-route
+    "/api/app/student", // mobile student workspace — Bearer token enforced in-route
     "/api/export-pdf", // signed mobile download token verified in-route; POST still checks session
     "/api/export-docx", // signed mobile download token verified in-route; POST still checks session
     "/_next",
@@ -95,12 +96,20 @@ export default auth((req) => {
     return NextResponse.next();
   }
 
-  // Bulk-imported students must set their own password before anything
-  // else — every dashboard route except the settings page is blocked.
-  // Checked before role boundaries so the funnel takes a single hop.
+  // Redirect role-specific portals from generic /dashboard
+  if (pathname === "/dashboard" && role && role !== "SCHOOL_ADMIN") {
+    return NextResponse.redirect(new URL(home, req.url));
+  }
+
+  // Bulk-imported students must set their own password before accessing
+  // staff/privileged areas — their student dashboard and settings remain accessible.
   const mustChangePassword =
     (req.auth?.user as { mustChangePassword?: boolean } | undefined)?.mustChangePassword === true;
-  if (mustChangePassword && !pathname.startsWith("/dashboard/settings")) {
+  if (
+    mustChangePassword &&
+    !pathname.startsWith("/dashboard/settings") &&
+    !pathname.startsWith("/dashboard/student")
+  ) {
     return NextResponse.redirect(new URL("/dashboard/settings?force=1", req.url));
   }
 
