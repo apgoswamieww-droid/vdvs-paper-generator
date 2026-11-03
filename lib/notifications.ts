@@ -211,13 +211,61 @@ export function pushConfigured(): boolean {
   return vapidConfig() !== null;
 }
 
+export async function sendExpoPush(
+  token: string,
+  payload: PushPayload,
+  extraData?: NotificationData
+): Promise<{ ok: boolean; status?: number; error?: string; shouldRemove?: boolean }> {
+  try {
+    const res = await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Accept-Encoding": "gzip, deflate",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        to: token,
+        sound: "default",
+        title: payload.title,
+        body: payload.body,
+        data: {
+          url: payload.url,
+          tag: payload.tag,
+          type: payload.type,
+          mobilePath: extraData?.mobilePath ?? (payload.type === "QUESTION_ASSIGNED" || payload.type === "REVIEW_REMINDER" ? "/review" : "/dashboard"),
+          ...(extraData ?? {}),
+        },
+        priority: "high",
+        channelId: "default",
+      }),
+    });
+
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: `HTTP ${res.status}` };
+    }
+
+    const json = (await res.json()) as {
+      data?:
+        | { status?: string; message?: string; details?: { error?: string } }
+        | Array<{ status?: string; message?: string; details?: { error?: string } }>;
+    };
+    const item = Array.isArray(json?.data) ? json.data[0] : json?.data;
+    if (item?.status === "error") {
+      const isUnregistered = item.details?.error === "DeviceNotRegistered";
+      return { ok: false, error: item.message || item.details?.error, shouldRemove: isUnregistered };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 async function sendPushToUser(
   userId: string,
-  payload: PushPayload
+  payload: PushPayload,
+  extraData?: NotificationData
 ): Promise<{ sent: number; failed: number; skipped?: string }> {
-  const vapid = vapidConfig();
-  if (!vapid) return { sent: 0, failed: 0, skipped: "VAPID keys are not configured" };
-
   let subs;
   try {
     subs = await prisma.pushSubscription.findMany({ where: { userId } });
@@ -226,19 +274,48 @@ async function sendPushToUser(
   }
   if (subs.length === 0) return { sent: 0, failed: 0, skipped: "device not subscribed" };
 
-  // Imported lazily so a missing/broken web-push install never breaks notifications.
-  const webpush = (await import("web-push")).default;
-  webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
-
-  const body = JSON.stringify(payload);
   let sent = 0;
   let failed = 0;
+  const vapid = vapidConfig();
+  let webpushInstance: typeof import("web-push") | null = null;
 
   for (const sub of subs) {
+    const isExpo =
+      sub.platform === "EXPO_RN" ||
+      sub.endpoint.startsWith("ExponentPushToken") ||
+      sub.endpoint.startsWith("ExpoPushToken");
+
+    if (isExpo) {
+      const res = await sendExpoPush(sub.endpoint, payload, extraData);
+      if (res.ok) {
+        sent += 1;
+        prisma.pushSubscription
+          .update({ where: { id: sub.id }, data: { lastSeenAt: new Date() } })
+          .catch(() => undefined);
+      } else {
+        if (res.shouldRemove) {
+          prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => undefined);
+        }
+        failed += 1;
+      }
+      continue;
+    }
+
+    // Web push:
+    if (!vapid) {
+      failed += 1;
+      continue;
+    }
+
+    if (!webpushInstance) {
+      webpushInstance = (await import("web-push")).default;
+      webpushInstance.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+    }
+
     try {
-      await webpush.sendNotification(
+      await webpushInstance.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-        body,
+        JSON.stringify(payload),
         { TTL: 4 * HOUR_MS }
       );
       sent += 1;
@@ -311,7 +388,8 @@ export async function notify(input: NotifyInput): Promise<NotifyResult> {
           body: input.body,
           url: input.data?.url,
           type: input.type,
-        })
+        }),
+        input.data
       );
       if (result.skipped !== undefined) {
         pushSent = 0;

@@ -11,7 +11,7 @@ A multi-tenant SaaS web app for Indian schools (GSEB / CBSE) to build, print and
 | Database   | PostgreSQL (Neon) via Prisma 5                                          |
 | Auth       | NextAuth v5 (credentials, JWT sessions, Prisma adapter)                 |
 | Styling    | Tailwind CSS 4 + shadcn/ui                                              |
-| AI         | Local Ollama (e.g. gemma3:4b, llama3.2, etc.)                           |
+| AI         | OmniRoute AI gateway (e.g. http://localhost:20128/v1)                    |
 | PDF export | Puppeteer-core (uses a locally installed Chrome/Chromium)               |
 | OCR        | tesseract.js with English + Gujarati traineddata                        |
 | Tests      | Vitest (`npm test`)                                                     |
@@ -22,7 +22,7 @@ A multi-tenant SaaS web app for Indian schools (GSEB / CBSE) to build, print and
 
 - **Node.js 20.9+** and npm
 - **Google Chrome or Chromium** — required for PDF export ([app/api/export-pdf/route.ts](app/api/export-pdf/route.ts) auto-discovers standard install paths on Windows, macOS and Linux)
-- **Ollama** — running locally on `http://localhost:11434` for AI question generation and bilingual translation (see below)
+- **OmniRoute** — running locally on `http://localhost:20128/v1` for AI question generation and bilingual translation (see below)
 
 ### 1. Install & configure
 
@@ -41,10 +41,11 @@ cp .env.example .env   # then fill in the values below
 | `NEXT_PUBLIC_APP_URL` | —        | Public base URL used in email links (defaults to `http://localhost:3000`)                                  |
 | `RESEND_API_KEY`      | —        | Email via Resend. If unset, the app falls back to SMTP                                                     |
 | `SMTP_HOST` `SMTP_PORT` `SMTP_USER` `SMTP_PASS` `EMAIL_FROM` | — | SMTP fallback for email ([lib/email.ts](lib/email.ts))                                                     |
-| `AI_PROVIDER`         | —        | Set to `ollama`                                                                                           |
-| `OLLAMA_BASE_URL`     | —        | Ollama server endpoint (default `http://localhost:11434`)                                                 |
-| `OLLAMA_MODEL`        | —        | Model identifier (default `gemma3:4b`)                                                                    |
-| `OLLAMA_TIMEOUT_MS`   | —        | Timeout in milliseconds for local generation (default `120000`)                                           |
+| `AI_PROVIDER`         | —        | Set to `omniroute`                                                                                        |
+| `OMNIROUTES_BASE_URL` | —        | OmniRoute gateway endpoint (default `http://localhost:20128/v1`)                                         |
+| `OMNIROUTES_API_KEY`  | —        | Optional Bearer API key if your gateway requires authentication                                            |
+| `OMNIROUTES_MODEL`    | —        | Model identifier (default `auto`)                                                                         |
+| `OMNIROUTES_TIMEOUT_MS`| —       | Timeout in milliseconds for generation (default `150000`)                                                  |
 | `TESSERACT_LANG_PATH` | —        | Directory holding `eng.traineddata` / `guj.traineddata`; when unset, tesseract.js resolves language data itself (reference copies ship in the repo root)  |
 
 ### 3. Database
@@ -96,18 +97,18 @@ Routing and role boundaries are enforced in [middleware.ts](middleware.ts); ever
 - Bulk-imported students carry `mustChangePassword` and are funneled to `/dashboard/settings?force=1` until they set their own password.
 - Teacher ↔ subject assignments (`TeacherSubject`) scope which questions a teacher sees in the bank and review queue.
 
-## AI Provider (Local Ollama)
+## AI Provider (OmniRoute)
 
-AI features run directly through your local **[Ollama](https://ollama.com)** instance (default `http://localhost:11434`). It powers:
+AI features run directly through your **OmniRoute** instance (default `http://localhost:20128/v1`). It powers:
 
 - `POST /api/ai/generate-questions` — exam questions drafted per class/subject/chapter with difficulty + Bloom mix
 - `POST /api/ai/translate-question` — English ⇄ Gujarati translation of a question (creates bilingual pairs joined by `translationGroupId`)
 
-Behavior when Ollama is down:
+Behavior when OmniRoute is down:
 
-- The **AI Question Generator** page probes `GET /api/ai/status` and shows a live online/offline pill; the Generate button is disabled while Ollama is unreachable, with setup instructions in the banner.
-- Server-side errors are classified (connection refused, model missing, timeout) and surfaced as actionable messages.
-- Ensure Ollama is active (`ollama serve`) and the model is downloaded (`ollama pull gemma3:4b`).
+- The **AI Question Generator** page probes `GET /api/ai/status` and shows a live online/offline pill; the Generate button is disabled while OmniRoute is unreachable, with setup instructions in the banner.
+- Server-side errors are classified (connection refused, network/timeout, unauthorized) and surfaced as actionable messages.
+- Ensure your OmniRoute service is running on port 20128 (or update `OMNIROUTES_BASE_URL` in `.env`).
 
 ## Paper creation & export
 
@@ -124,7 +125,7 @@ app/
   api/               ai/, export-pdf/, export-docx/, ocr/, import-template/, health/, auth/
 components/          ui/ (shadcn) + paper/, editor/, dashboard/, student/, teacher/
 lib/                 auth, session, prisma, validations,
-                     ai/ (Ollama client), paper-page/-header/-docx (render engines),
+                     ai/ (OmniRoute client), paper-page/-header/-docx (render engines),
                      question-code, question-mapper, paper-export-client
 prisma/              schema.prisma, seed.ts, seed-ncert-science.ts
 tests/               vitest unit tests (middleware access control, question codes, …)

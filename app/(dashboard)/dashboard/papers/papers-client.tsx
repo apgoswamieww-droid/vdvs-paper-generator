@@ -2,24 +2,20 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   FileText,
   Search,
   Plus,
   Trash2,
-  Download,
   Loader2,
-  Calendar,
-  Layers,
-  Award,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   KeyRound,
   Lightbulb,
   ScanLine,
   Edit2,
+  Check,
+  Undo2,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +39,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/shared";
 import { toast } from "sonner";
-import { listPapers, deletePaper, type PaperListDTO } from "./actions";
+import { listPapers, deletePaper, publishPaper, unpublishPaper, type PaperListDTO } from "./actions";
 import { downloadPaperExport } from "@/lib/paper-export-client";
 import { type PaperDocumentType } from "@/lib/paper-document";
 import type { PaginatedResponse } from "@/types";
@@ -53,7 +49,6 @@ interface PapersClientProps {
 }
 
 export function PapersClient({ initialData }: PapersClientProps) {
-  const router = useRouter();
   const [data, setData] = useState(initialData);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -66,6 +61,35 @@ export function PapersClient({ initialData }: PapersClientProps) {
   // PDF Exporting map
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [exportingType, setExportingType] = useState<PaperDocumentType | null>(null);
+  const [statusActionId, setStatusActionId] = useState<string | null>(null);
+
+  async function handleToggleStatus(paper: PaperListDTO) {
+    const isDraft = paper.status === "DRAFT";
+    setStatusActionId(paper.id);
+    try {
+      if (isDraft) {
+        const res = await publishPaper(paper.id);
+        if (res.success) {
+          toast.success(`"${paper.title}" published successfully!`);
+          fetchPapers(data.meta.page);
+        } else {
+          toast.error(res.error || "Failed to publish paper.");
+        }
+      } else {
+        const res = await unpublishPaper(paper.id);
+        if (res.success) {
+          toast.success(`"${paper.title}" unpublished and unlocked for editing.`);
+          fetchPapers(data.meta.page);
+        } else {
+          toast.error(res.error || "Failed to unpublish paper.");
+        }
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update paper status.");
+    } finally {
+      setStatusActionId(null);
+    }
+  }
 
   async function fetchPapers(page = 1) {
     startTransition(async () => {
@@ -77,7 +101,7 @@ export function PapersClient({ initialData }: PapersClientProps) {
           pageSize: 20,
         });
         setData(res);
-      } catch (err: any) {
+      } catch {
         toast.error("Failed to load papers.");
       }
     });
@@ -128,16 +152,12 @@ export function PapersClient({ initialData }: PapersClientProps) {
         setCount: paper.setCount ?? 1,
       });
       toast.success(`${docLabel} PDF downloaded successfully!`);
-    } catch (err: any) {
-      toast.error(err?.message || `Failed to download ${docLabel} PDF.`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : `Failed to download ${docLabel} PDF.`);
     } finally {
       setExportingId(null);
       setExportingType(null);
     }
-  }
-
-  async function handleDownloadPdf(paper: PaperListDTO) {
-    return handleDownloadExport(paper, "paper");
   }
 
   return (
@@ -238,6 +258,9 @@ export function PapersClient({ initialData }: PapersClientProps) {
                   Status
                 </TableHead>
                 <TableHead className="font-bold text-xs uppercase tracking-wider">
+                  Created By
+                </TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider">
                   Created Date
                 </TableHead>
                 <TableHead className="font-bold text-xs uppercase tracking-wider text-right pr-6">
@@ -249,7 +272,7 @@ export function PapersClient({ initialData }: PapersClientProps) {
               {isPending ? (
                 Array.from({ length: 4 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={7} className="h-14 text-center">
+                    <TableCell colSpan={8} className="h-14 text-center">
                       <div className="flex items-center justify-center gap-2 text-muted-foreground text-xs">
                         <Loader2 className="h-4 w-4 animate-spin text-primary" />
                         <span>Updating list...</span>
@@ -260,7 +283,7 @@ export function PapersClient({ initialData }: PapersClientProps) {
               ) : data.items.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={7}
+                    colSpan={8}
                     className="h-48 text-center text-muted-foreground text-sm"
                   >
                     <div className="flex flex-col items-center justify-center space-y-2">
@@ -326,31 +349,96 @@ export function PapersClient({ initialData }: PapersClientProps) {
                         {paper.totalMarks} M
                       </TableCell>
 
-                      {/* Status — Unpublished for DRAFT */}
+                      {/* Status with Publish / Unpublish quick action */}
                       <TableCell>
-                        {isDraft ? (
-                          <Badge
-                            variant="outline"
-                            className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-xs font-bold gap-1.5 py-0.5 px-2.5 rounded-full"
-                          >
-                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
-                            <span>Unpublished</span>
-                          </Badge>
-                        ) : paper.status === "PUBLISHED" ? (
-                          <Badge
-                            variant="outline"
-                            className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-bold gap-1.5 py-0.5 px-2.5 rounded-full"
-                          >
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            <span>Published</span>
-                          </Badge>
+                        <div className="flex flex-col gap-1.5 items-start">
+                          {isDraft ? (
+                            <Badge
+                              variant="outline"
+                              className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-xs font-bold gap-1.5 py-0.5 px-2.5 rounded-full"
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+                              <span>Unpublished</span>
+                            </Badge>
+                          ) : paper.status === "PUBLISHED" ? (
+                            <Badge
+                              variant="outline"
+                              className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-bold gap-1.5 py-0.5 px-2.5 rounded-full"
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                              <span>Published</span>
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border-zinc-500/30 text-xs font-medium py-0.5 px-2 rounded-full"
+                            >
+                              <span>Archived</span>
+                            </Badge>
+                          )}
+
+                          {isDraft ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={statusActionId === paper.id}
+                              onClick={() => handleToggleStatus(paper)}
+                              className="h-6 text-[11px] px-2 font-semibold border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
+                              title="Publish paper so it can be conducted / exported officially"
+                            >
+                              {statusActionId === paper.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                              ) : (
+                                <Check className="h-3 w-3 mr-1" />
+                              )}
+                              <span>Publish</span>
+                            </Button>
+                          ) : paper.status === "PUBLISHED" ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={statusActionId === paper.id}
+                              onClick={() => handleToggleStatus(paper)}
+                              className="h-6 text-[11px] px-2 font-semibold border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
+                              title="Unpublish paper to revert it to Draft status and unlock editing"
+                            >
+                              {statusActionId === paper.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                              ) : (
+                                <Undo2 className="h-3 w-3 mr-1" />
+                              )}
+                              <span>Unpublish</span>
+                            </Button>
+                          ) : null}
+                        </div>
+                      </TableCell>
+
+                      {/* Created By */}
+                      <TableCell className="text-xs">
+                        {paper.createdBy ? (
+                          <div className="flex items-center gap-2">
+                            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-[11px] uppercase border border-primary/20">
+                              {(paper.createdBy.name || paper.createdBy.email || "U").charAt(0)}
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                              <span
+                                className="font-semibold text-foreground truncate max-w-[130px]"
+                                title={paper.createdBy.name || paper.createdBy.email}
+                              >
+                                {paper.createdBy.name || "Teacher"}
+                              </span>
+                              <span
+                                className="text-[10px] text-muted-foreground truncate max-w-[130px]"
+                                title={paper.createdBy.email}
+                              >
+                                {paper.createdBy.email}
+                              </span>
+                            </div>
+                          </div>
                         ) : (
-                          <Badge
-                            variant="outline"
-                            className="bg-zinc-500/15 text-zinc-600 dark:text-zinc-400 border-zinc-500/30 text-xs font-medium py-0.5 px-2 rounded-full"
-                          >
-                            <span>Archived</span>
-                          </Badge>
+                          <span className="text-muted-foreground text-xs italic">School Admin</span>
                         )}
                       </TableCell>
 

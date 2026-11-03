@@ -234,6 +234,35 @@ export async function saveGeneratedQuestions(raw: unknown): Promise<SaveGenerate
     }
 
     if (unassignedIds.length > 0) {
+      const subjectTeachers = await prisma.teacherSubject.findMany({
+        where: {
+          subjectId: context.subjectId,
+          teacher: { schoolId: scope.schoolId, isActive: true },
+        },
+        select: { teacherId: true },
+      });
+
+      if (subjectTeachers.length > 0) {
+        for (const st of subjectTeachers) {
+          if (assignedIds.has(st.teacherId)) continue;
+          toNotify.push({
+            userId: st.teacherId,
+            schoolId: scope.schoolId,
+            type: "QUESTION_ASSIGNED",
+            title:
+              unassignedIds.length === 1
+                ? "1 new AI question is available for review in your subject"
+                : `${unassignedIds.length} new AI questions are available for review in your subject`,
+            body: "Open your review queue to approve or reject them before papers can use them.",
+            data: {
+              url: "/dashboard/teacher/questions/review",
+              mobilePath: "/review",
+              questionIds: unassignedIds,
+            },
+          });
+        }
+      }
+
       const admins = await prisma.user.findMany({
         where: { schoolId: scope.schoolId, role: "SCHOOL_ADMIN", isActive: true },
         select: { id: true },
@@ -247,7 +276,10 @@ export async function saveGeneratedQuestions(raw: unknown): Promise<SaveGenerate
             unassignedIds.length === 1
               ? "1 AI question needs a reviewer"
               : `${unassignedIds.length} AI questions need a reviewer`,
-          body: "They were saved without an assigned teacher, so no review queue shows them yet.",
+          body:
+            subjectTeachers.length > 0
+              ? `Saved as PENDING. Notified ${subjectTeachers.length} subject teacher(s).`
+              : "They were saved without an assigned teacher, so no review queue shows them yet.",
           data: { url: "/dashboard/questions", questionIds: unassignedIds },
         });
       }

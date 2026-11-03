@@ -371,7 +371,7 @@ const TRANSLATE_MEDIUM_TEXT: Record<"ENGLISH" | "GUJARATI", "English" | "Gujarat
 
 /**
  * Auto-Translate & Save Both Languages — translates the form's question into
- * the opposite medium through local Ollama and creates BOTH
+ * the opposite medium through OmniRoute and creates BOTH
  * records in one transaction under a single new translationGroupId, sharing
  * chapter/topic/difficulty/Bloom/type/marks (the counterpart taxonomy is
  * matched name → subject code → list position — see resolvePairTaxonomy).
@@ -478,7 +478,7 @@ export async function autoTranslateCreatePair(
     return { success: false, error: "Match pairs are required to auto-translate." };
   }
 
-  // ── Translate via local Ollama ──
+  // ── Translate via OmniRoute ──
   let translated: TranslatedQuestion;
   try {
     translated = await translateQuestion({
@@ -577,7 +577,7 @@ export async function autoTranslateCreatePair(
  * AI Generate Translation (edit mode) — translates an EXISTING, UNLINKED
  * question into the opposite medium and creates its counterpart in one
  * round-trip: counterpart taxonomy resolved server-side (name → subject
- * code → list position), content translated via Ollama, both rows joined
+ * code → list position), content translated via OmniRoute, both rows joined
  * under one translationGroupId. The source question stays where it is.
  */
 export async function aiCreateCounterpart(questionId: string): Promise<ActionState> {
@@ -658,7 +658,7 @@ export async function aiCreateCounterpart(questionId: string): Promise<ActionSta
     return { success: false, error: "Choose a case-study format before generating the translation." };
   }
 
-  // ── Translate via local Ollama ──
+  // ── Translate via OmniRoute ──
   let translated: TranslatedQuestion;
   try {
     translated = await translateQuestion({

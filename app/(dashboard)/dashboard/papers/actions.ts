@@ -1191,7 +1191,7 @@ export async function publishPaper(id: string): Promise<ActionState> {
 export async function listPapers(
   rawFilters: unknown
 ): Promise<PaginatedResponse<PaperListDTO>> {
-  const { schoolId, role, id } = await requireSession();
+  const { schoolId } = await requireSession();
 
   const filters = (rawFilters ?? {}) as {
     search?: string;
@@ -1204,22 +1204,12 @@ export async function listPapers(
   const page = Number(filters.page) || 1;
   const pageSize = Number(filters.pageSize) || 20;
 
-  // Teachers only see papers of the subjects assigned to them by the school
-  // admin — the same scope as the question bank. Everyone else sees the
-  // whole school.
-  let subjectScope: Prisma.PaperWhereInput = {};
-  if (role === "TEACHER") {
-    const mySubjects = await teacherSubjectIds(id);
-    subjectScope = { subjectId: { in: mySubjects } };
-  }
-
+  // School panel displays all generated papers for the school with createdBy information
   const where: Prisma.PaperWhereInput = {
     schoolId,
-    ...(filters.search ? { title: { contains: filters.search } } : {}),
+    ...(filters.search ? { title: { contains: filters.search, mode: "insensitive" } } : {}),
     ...(filters.subjectId ? { subjectId: filters.subjectId } : {}),
     ...(filters.status ? { status: filters.status as "DRAFT" | "PUBLISHED" | "ARCHIVED" } : {}),
-    // Spread last so the teacher restriction always wins over any filter.
-    ...subjectScope,
   };
 
   const [total, rows] = await Promise.all([

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // ------------------------------------------------------------------
 //  POST /api/ai/translate-question
 //  Stateless English ⇄ Gujarati translation of one question's content
-//  via local Ollama. Creates nothing — persistence is
+//  via OmniRoute. Creates nothing — persistence is
 //  the autoTranslateCreatePair server action's job.
 // ------------------------------------------------------------------
 

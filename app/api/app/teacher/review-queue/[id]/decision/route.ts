@@ -84,7 +84,7 @@ export async function POST(
       questionId: id,
       action,
       edits,
-      scope: "assigned",
+      scope: "teacher-or-unassigned",
     });
 
     if (!result.success) {

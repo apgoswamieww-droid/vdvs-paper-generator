@@ -1110,12 +1110,12 @@ export function defaultCanvasFromSchool(school: SchoolHeaderProfile, withMeta = 
 export function headerFontCss(family: HeaderFontFamily): string {
   switch (family) {
     case "Rasa":
-      return "'Rasa', Georgia, serif";
+      return "'Noto Serif Gujarati', 'Rasa', Georgia, serif";
     case "Noto Serif Gujarati":
-      return "'Noto Serif Gujarati', 'Noto Sans', serif";
+      return "'Noto Serif Gujarati', serif";
     case "Nunito":
     default:
-      return "'Nunito', 'Noto Sans', Arial, sans-serif";
+      return "'Noto Serif Gujarati', 'Nunito', Arial, sans-serif";
   }
 }
 
@@ -1267,7 +1267,7 @@ function headerBlockToHTML(block: HeaderBlock, ctx: HeaderTokenContext, logoUrl:
       ? `<img src="${escapeHTML(logoUrl)}" alt="logo" style="height:${block.logoHeight}px;width:auto;max-width:100%;display:block;object-fit:contain;"/>`
       : `<div style="height:${block.logoHeight}px;"></div>`;
     const contact = block.showContact
-      ? `<div style="font-family:'Nunito','Noto Sans',Arial,sans-serif;font-size:9pt;color:#555555;margin-top:4px;white-space:pre-line;">${escapeHTML(
+      ? `<div style="font-family:'Noto Serif Gujarati','Nunito',Arial,sans-serif;font-size:9pt;color:#555555;margin-top:4px;white-space:pre-line;">${escapeHTML(
           resolveHeaderTokens("{{schoolAddress}}  •  {{schoolPhone}}", ctx)
         ).replace(/\n/g, "<br/>")}</div>`
       : "";
@@ -1275,11 +1275,11 @@ function headerBlockToHTML(block: HeaderBlock, ctx: HeaderTokenContext, logoUrl:
   }
 
   if (block.kind === "identity") {
-    const name = `<div style="font-family:'Rasa',Georgia,serif;font-size:${block.fontSize}pt;font-weight:700;color:${block.color};line-height:1.2;white-space:pre-line;">${escapeHTML(
+    const name = `<div style="font-family:'Noto Serif Gujarati','Rasa',Georgia,serif;font-size:${block.fontSize}pt;font-weight:700;color:${block.color};line-height:1.2;white-space:pre-line;">${escapeHTML(
       resolveHeaderTokens(block.nameText, ctx)
     ).replace(/\n/g, "<br/>")}</div>`;
     const address = block.addressText.trim()
-      ? `<div style="font-family:'Nunito','Noto Sans',Arial,sans-serif;font-size:9.5pt;color:#555555;line-height:1.4;margin-top:2px;white-space:pre-line;">${escapeHTML(
+      ? `<div style="font-family:'Noto Serif Gujarati','Nunito',Arial,sans-serif;font-size:9.5pt;color:#555555;line-height:1.4;margin-top:2px;white-space:pre-line;">${escapeHTML(
           resolveHeaderTokens(block.addressText, ctx)
         ).replace(/\n/g, "<br/>")}</div>`
       : "";
@@ -1287,7 +1287,7 @@ function headerBlockToHTML(block: HeaderBlock, ctx: HeaderTokenContext, logoUrl:
   }
 
   if (block.kind === "vidyadhishTable") {
-    const tableStyle = `width:100%;border-collapse:collapse;border:2px solid #000;font-family:Arial,sans-serif;font-weight:bold;text-align:center;box-sizing:border-box;`;
+    const tableStyle = `width:100%;border-collapse:collapse;border:2px solid #000;font-family:'Noto Serif Gujarati',Arial,sans-serif;font-weight:bold;text-align:center;box-sizing:border-box;`;
     const tdStyle = `border:1.5px solid #000;padding:4px 6px;vertical-align:middle;text-align:center;`;
     const tdDark = `border:1.5px solid #000;padding:4px 6px;background-color:#000;color:#fff;vertical-align:middle;text-align:center;font-weight:bold;`;
 
@@ -1302,7 +1302,7 @@ function headerBlockToHTML(block: HeaderBlock, ctx: HeaderTokenContext, logoUrl:
     const totalMarks = resolveHeaderTokens(ctx.totalMarks, ctx);
     const date = resolveHeaderTokens(ctx.date, ctx);
 
-    const schoolNameStyle = `color:#3d1443;font-size:19pt;font-weight:900;text-transform:uppercase;font-family:'Times New Roman',Times,serif;line-height:1.1;letter-spacing:1px;`;
+    const schoolNameStyle = `color:#3d1443;font-size:19pt;font-weight:900;text-transform:uppercase;font-family:'Noto Serif Gujarati','Times New Roman',Times,serif;line-height:1.1;letter-spacing:1px;`;
     const badgeStyleGrey = `display:inline-block;background-color:#a8a8a8;color:#000;border:1.5px solid #000;padding:2px 14px;font-size:10.5pt;font-weight:bold;letter-spacing:0.5px;`;
     const badgeStyleDark = `display:inline-block;background-color:#000;color:#fff;border:1.5px solid #000;padding:2px 22px;font-size:10.5pt;font-weight:bold;letter-spacing:0.5px;`;
 

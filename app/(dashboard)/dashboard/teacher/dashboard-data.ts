@@ -96,13 +96,21 @@ export async function getTeacherDashboard(): Promise<TeacherDashboardData> {
       where: { schoolId: session.schoolId, ...subjectScope },
     }),
 
-    // AI questions waiting for THIS teacher's review.
+    // Questions waiting for THIS teacher's review.
     prisma.question.count({
       where: {
         schoolId: session.schoolId,
-        createdByAi: true,
         status: "PENDING",
-        assignedTeacherId: session.id,
+        ...(subjectIds.length > 0
+          ? {
+              OR: [
+                { assignedTeacherId: session.id },
+                { assignedTeacherId: null, subjectId: { in: subjectIds } },
+              ],
+            }
+          : {
+              OR: [{ assignedTeacherId: session.id }, { assignedTeacherId: null }],
+            }),
       },
     }),
 

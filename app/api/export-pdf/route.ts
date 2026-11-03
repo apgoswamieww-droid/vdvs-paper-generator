@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import path from "path";
 import prisma from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
@@ -358,6 +358,7 @@ export function buildPaperHTML(
 ): string {
   const mathCSS = getKaTeXCSS();
   const mathFonts = getMathFonts();
+  const gujaratiFontsCSS = getGujaratiFontsCSS();
 
   let sectionsHTML = "";
 
@@ -560,6 +561,8 @@ export function buildPaperHTML(
   <title>${title}</title>
   ${mathFonts}
   <style>
+    /* Embedded Noto Serif Gujarati fonts for offline, pixel-perfect Gujarati rendering matching the mobile app */
+    ${gujaratiFontsCSS}
     ${mathCSS}
 
     * {
@@ -568,8 +571,22 @@ export function buildPaperHTML(
       box-sizing: border-box;
     }
 
-    body {
-      font-family: 'Nunito', 'Noto Sans', 'Noto Serif Gujarati', Arial, sans-serif;
+    body,
+    .question,
+    .question-header,
+    .question-number,
+    .question-text,
+    .mcq-options,
+    .mcq-option,
+    .option-text,
+    .instructions-box,
+    .explanation,
+    .answer-key,
+    .numeric-answer,
+    .ak-bw-table,
+    .ak-descriptive-item,
+    .omr-sheet {
+      font-family: 'Noto Serif Gujarati', 'Nunito', Arial, sans-serif;
       color: #1a1a1a;
       background: white;
     }
@@ -630,7 +647,7 @@ export function buildPaperHTML(
     }
 
     .paper-title h1 {
-      font-family: 'Rasa', serif;
+      font-family: 'Noto Serif Gujarati', 'Rasa', serif;
       font-size: 16pt;
       font-weight: bold;
       color: #02015c;
@@ -645,7 +662,7 @@ export function buildPaperHTML(
 
     .set-badge span {
       display: inline-block;
-      font-family: 'Rasa', serif;
+      font-family: 'Noto Serif Gujarati', 'Rasa', serif;
       font-size: 12pt;
       font-weight: bold;
       letter-spacing: 0.12em;
@@ -698,7 +715,7 @@ export function buildPaperHTML(
     }
 
     .section-header h3 {
-      font-family: 'Rasa', serif;
+      font-family: 'Noto Serif Gujarati', 'Rasa', serif;
       font-size: 12pt;
       font-weight: bold;
       color: #02015c;
@@ -1400,7 +1417,7 @@ const OMR_CSS = `
 
     .omr-head { text-align: center; border-bottom: 0.5mm solid #000; padding-bottom: 1.6mm; }
     .omr-school { font-size: 9pt; font-weight: 700; letter-spacing: 0.3pt; }
-    .omr-title { font-family: 'Rasa', serif; font-size: 15pt; font-weight: bold; margin-top: 0.6mm; }
+    .omr-title { font-family: 'Noto Serif Gujarati', 'Rasa', serif; font-size: 15pt; font-weight: bold; margin-top: 0.6mm; }
     .omr-sub { font-size: 8pt; margin-top: 0.8mm; }
     .omr-sub .omr-master { font-weight: 700; }
 
@@ -1805,7 +1822,7 @@ async function generatePDF(
     const customFooterText = escapeHTML(pageConfig.customFooter || "");
 
     const footerTemplate = isOmr
-      ? `<div style="position:relative;width:100%;font-size:8pt;color:#999;padding:0 ${Math.max(margins.right, 8)}mm 0 ${Math.max(margins.left, 8)}mm;display:flex;justify-content:space-between;">` +
+      ? `<style>${getGujaratiFontsCSS()}</style><div style="position:relative;width:100%;font-size:8pt;color:#999;padding:0 ${Math.max(margins.right, 8)}mm 0 ${Math.max(margins.left, 8)}mm;display:flex;justify-content:space-between;font-family:'Noto Serif Gujarati','Nunito',sans-serif;">` +
         cornerMarks(markSize(margins.bottom), "bottom") +
         `<span>${customFooterText}</span>` +
         (pageConfig.showPageNumbers
@@ -1813,7 +1830,8 @@ async function generatePDF(
           : "") +
         `</div>`
       : `
-        <div style="width: 100%; font-size: 8.5pt; color: #555; padding: 0 ${pageConfig.margins.left}mm; display: flex; justify-content: space-between; font-family: 'Nunito', sans-serif;">
+        <style>${getGujaratiFontsCSS()}</style>
+        <div style="width: 100%; font-size: 8.5pt; color: #555; padding: 0 ${pageConfig.margins.left}mm; display: flex; justify-content: space-between; font-family: 'Noto Serif Gujarati', 'Nunito', sans-serif;">
           <span style="font-weight: 600;">${customFooterText}</span>
           ${pageConfig.showPageNumbers ? `<span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>` : `<span></span>`}
         </div>
@@ -1883,10 +1901,77 @@ function getKaTeXCSS(): string {
   }
 }
 
+let cachedGujaratiFontsCSS: string | null = null;
+
+function getGujaratiFontsCSS(): string {
+  if (cachedGujaratiFontsCSS) {
+    return cachedGujaratiFontsCSS;
+  }
+
+  try {
+    const candidates = [
+      path.join(process.cwd(), "public", "fonts", "noto-serif-gujarati"),
+      path.join(process.cwd(), "lib", "fonts", "noto-serif-gujarati"),
+      path.join(__dirname, "..", "..", "..", "public", "fonts", "noto-serif-gujarati"),
+      path.join(__dirname, "..", "..", "..", "lib", "fonts", "noto-serif-gujarati"),
+    ];
+
+    let fontDir: string | null = null;
+    for (const dir of candidates) {
+      if (existsSync(path.join(dir, "NotoSerifGujarati_400Regular.ttf"))) {
+        fontDir = dir;
+        break;
+      }
+    }
+
+    if (!fontDir) {
+      console.warn("Noto Serif Gujarati font directory not found in candidates:", candidates);
+      return "";
+    }
+
+    const fontFiles: { weight: number; file: string; fontName: string }[] = [
+      { weight: 400, file: "NotoSerifGujarati_400Regular.ttf", fontName: "NotoSerifGujarati_400Regular" },
+      { weight: 600, file: "NotoSerifGujarati_600SemiBold.ttf", fontName: "NotoSerifGujarati_600SemiBold" },
+      { weight: 700, file: "NotoSerifGujarati_700Bold.ttf", fontName: "NotoSerifGujarati_700Bold" },
+      { weight: 800, file: "NotoSerifGujarati_800ExtraBold.ttf", fontName: "NotoSerifGujarati_800ExtraBold" },
+    ];
+
+    const rules: string[] = [];
+    for (const { weight, file, fontName } of fontFiles) {
+      const fullPath = path.join(fontDir, file);
+      if (existsSync(fullPath)) {
+        const base64 = readFileSync(fullPath).toString("base64");
+        rules.push(`
+          @font-face {
+            font-family: 'Noto Serif Gujarati';
+            src: url(data:font/ttf;base64,${base64}) format('truetype');
+            font-weight: ${weight};
+            font-style: normal;
+            font-display: swap;
+          }
+          @font-face {
+            font-family: '${fontName}';
+            src: url(data:font/ttf;base64,${base64}) format('truetype');
+            font-weight: ${weight};
+            font-style: normal;
+            font-display: swap;
+          }
+        `);
+      }
+    }
+
+    cachedGujaratiFontsCSS = rules.join("\n");
+    return cachedGujaratiFontsCSS;
+  } catch (error) {
+    console.warn("Failed to generate embedded Gujarati font CSS:", error);
+    return "";
+  }
+}
+
 function getMathFonts(): string {
   return `
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&family=Noto+Serif+Gujarati:wght@100..900&family=Nunito:ital,wght@0,200..1000;1,200..1000&family=Rasa:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Gujarati:wght@100..900&family=Nunito:ital,wght@0,200..1000;1,200..1000&family=Rasa:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
   `;
 }

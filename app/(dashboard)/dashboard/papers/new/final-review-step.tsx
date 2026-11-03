@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils";
 import {
   getSelectedQuestionsDetailsAction,
   saveWizardDraftPaper,
+  publishPaper,
   type QuestionReviewDetailDTO,
 } from "../actions";
 import { downloadPaperPptx, type PptxSectionItem } from "@/lib/paper-pptx-export";
@@ -200,9 +201,9 @@ export function FinalReviewStep({
   }
 
   // ─────────────────────────────────────────────────────────────
-  // Action: Save Paper (Stores paper in database as DRAFT / Unpublished)
+  // Action: Save Paper (Stores paper in database as DRAFT or PUBLISHED)
   // ─────────────────────────────────────────────────────────────
-  async function handleSavePaper(redirectToPapers = true): Promise<string | null> {
+  async function handleSavePaper(redirectToPapers = true, andPublish = false): Promise<string | null> {
     setIsSavingDraft(true);
     try {
       // Build sections payload
@@ -286,11 +287,22 @@ export function FinalReviewStep({
           onPaperSaved(res.paperId);
         }
         setSavedPaperId(res.paperId);
-        toast.success(
-          effectivePaperId
-            ? "Paper updated successfully!"
-            : "Paper generated and stored as unpublished paper!"
-        );
+
+        if (andPublish) {
+          const pubRes = await publishPaper(res.paperId);
+          if (!pubRes.success) {
+            toast.error(pubRes.error || "Paper saved as draft, but could not be published.");
+          } else {
+            toast.success("Paper generated and published successfully!");
+          }
+        } else {
+          toast.success(
+            effectivePaperId
+              ? "Paper updated successfully!"
+              : "Paper generated and stored as unpublished paper!"
+          );
+        }
+
         if (redirectToPapers) {
           router.push("/dashboard/papers");
         }
@@ -803,21 +815,39 @@ export function FinalReviewStep({
             </p>
           </div>
 
-          <Button
-            id="btn-save-draft-from-options"
-            variant="outline"
-            size="sm"
-            disabled={isSavingDraft}
-            onClick={() => handleSavePaper(true)}
-            className="gap-2 cursor-pointer font-semibold shrink-0"
-          >
-            {isSavingDraft ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Bookmark className="h-4 w-4 text-primary" />
-            )}
-            <span>{paperId ? "Update Paper & Go to Listing" : "Save Paper & Go to Listing"}</span>
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              id="btn-save-draft-from-options"
+              variant="outline"
+              size="sm"
+              disabled={isSavingDraft}
+              onClick={() => handleSavePaper(true, false)}
+              className="gap-2 cursor-pointer font-semibold shrink-0"
+            >
+              {isSavingDraft ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Bookmark className="h-4 w-4 text-primary" />
+              )}
+              <span>{paperId ? "Update Draft & Go to Listing" : "Save Draft & Go to Listing"}</span>
+            </Button>
+
+            <Button
+              id="btn-publish-from-options"
+              variant="outline"
+              size="sm"
+              disabled={isSavingDraft}
+              onClick={() => handleSavePaper(true, true)}
+              className="gap-2 cursor-pointer font-semibold shrink-0 border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+            >
+              {isSavingDraft ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              )}
+              <span>Publish & Go to Listing</span>
+            </Button>
+          </div>
         </div>
 
         {/* NTA Modal Information Dialog */}
@@ -1350,13 +1380,13 @@ export function FinalReviewStep({
 
         {/* The TWO options requested: Save Paper & Next */}
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-          {/* OPTION A: Save Paper */}
+          {/* OPTION A: Save Paper (Draft) */}
           <Button
             id="save-paper-btn"
             variant="secondary"
             size="lg"
             disabled={isSavingDraft || totalQuestionsCount === 0}
-            onClick={() => handleSavePaper(true)}
+            onClick={() => handleSavePaper(true, false)}
             className="w-full sm:w-auto gap-2 cursor-pointer font-bold border border-border/80 shadow-xs hover:shadow transition-all"
           >
             {isSavingDraft ? (
@@ -1367,7 +1397,29 @@ export function FinalReviewStep({
             ) : (
               <>
                 <Bookmark className="h-4 w-4 text-primary" />
-                <span>{paperId ? "Update Paper" : "Save Paper"}</span>
+                <span>{paperId ? "Update Draft" : "Save as Draft"}</span>
+              </>
+            )}
+          </Button>
+
+          {/* OPTION B: Save & Publish */}
+          <Button
+            id="save-publish-paper-btn"
+            variant="outline"
+            size="lg"
+            disabled={isSavingDraft || totalQuestionsCount === 0}
+            onClick={() => handleSavePaper(true, true)}
+            className="w-full sm:w-auto gap-2 cursor-pointer font-bold border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 shadow-xs hover:shadow transition-all"
+          >
+            {isSavingDraft ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Publishing...</span>
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Save & Publish</span>
               </>
             )}
           </Button>

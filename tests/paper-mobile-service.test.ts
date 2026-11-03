@@ -93,9 +93,9 @@ describe("listPapersForTeacher", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           schoolId: "school_1",
+          createdById: "teacher_1",
           title: { contains: "NEET", mode: "insensitive" },
           status: "DRAFT",
-          subjectId: { in: ["sub_1"] },
         }),
         skip: 10,
         take: 10,
@@ -114,7 +114,7 @@ describe("listPapersForTeacher", () => {
 
     expect(prismaMock.paper.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ subjectId: { in: [] } }),
+        where: expect.objectContaining({ createdById: "teacher_1" }),
       })
     );
   });

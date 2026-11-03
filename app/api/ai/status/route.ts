@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 // ------------------------------------------------------------------
 //  GET /api/ai/status
-//  Lightweight health probe for local Ollama.
+//  Lightweight health probe for OmniRoute AI gateway.
 //  Powers the admin status pill.
 //  Session is enforced by middleware (route is not in publicPaths).
 // ------------------------------------------------------------------

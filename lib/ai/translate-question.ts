@@ -1,5 +1,5 @@
 // ============================================================
-//  Question translation — bilingual pair generation via Ollama.
+//  Question translation — bilingual pair generation via OmniRoute.
 //
 //  Shared by the /api/ai/translate-question route and the
 //  autoTranslateCreatePair server action: one English⇄Gujarati

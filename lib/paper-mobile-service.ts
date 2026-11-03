@@ -376,15 +376,14 @@ export async function listPapersForTeacher(
 }> {
   const page = Math.max(1, Number(filters.page) || 1);
   const pageSize = Math.min(50, Math.max(1, Number(filters.pageSize) || 20));
-  const mySubjects = await assignedSubjectIds(teacher);
 
   const where: Prisma.PaperWhereInput = {
     schoolId: teacher.schoolId,
+    // Teacher sees only their own generated papers
+    createdById: teacher.id,
     ...(filters.search ? { title: { contains: filters.search, mode: "insensitive" } } : {}),
     ...(paperStatus(filters.status) ? { status: paperStatus(filters.status) } : {}),
-    subjectId: filters.subjectId
-      ? { in: mySubjects.includes(filters.subjectId) ? [filters.subjectId] : [] }
-      : { in: mySubjects },
+    ...(filters.subjectId ? { subjectId: filters.subjectId } : {}),
   };
 
   const [total, rows] = await Promise.all([
@@ -889,7 +888,7 @@ export async function deletePaperForTeacher(
   paperId: string
 ): Promise<{ success: boolean; error?: string }> {
   const paper = await prisma.paper.findFirst({
-    where: { id: paperId, schoolId: teacher.schoolId },
+    where: { id: paperId, schoolId: teacher.schoolId, createdById: teacher.id },
     select: { id: true },
   });
   if (!paper) return { success: false, error: "Paper not found." };
@@ -900,6 +899,84 @@ export async function deletePaperForTeacher(
   } catch {
     return { success: false, error: "Could not delete paper." };
   }
+}
+
+export async function updatePaperStatusForTeacher(
+  teacher: MobileTeacher,
+  paperId: string,
+  rawStatus: string
+): Promise<{ success: boolean; status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"; error?: string }> {
+  const targetStatus = paperStatus(rawStatus);
+  if (!targetStatus) {
+    return { success: false, error: "Invalid status. Allowed values are DRAFT, PUBLISHED, ARCHIVED." };
+  }
+
+  const paper = await prisma.paper.findFirst({
+    where: { id: paperId, schoolId: teacher.schoolId, createdById: teacher.id },
+    select: {
+      id: true,
+      status: true,
+      sections: {
+        select: {
+          questions: { select: { id: true } },
+        },
+      },
+    },
+  });
+
+  if (!paper) {
+    return { success: false, error: "Paper not found or you do not have permission to modify it." };
+  }
+
+  if (targetStatus === "PUBLISHED") {
+    const totalQuestions = paper.sections.reduce((sum, s) => sum + s.questions.length, 0);
+    if (paper.sections.length === 0 || totalQuestions === 0) {
+      return { success: false, error: "Paper has no questions. Add questions before publishing." };
+    }
+
+    try {
+      await prisma.paper.update({
+        where: { id: paperId },
+        data: {
+          status: "PUBLISHED",
+          publishedAt: new Date(),
+        },
+      });
+      return { success: true, status: "PUBLISHED" };
+    } catch {
+      return { success: false, error: "Failed to publish paper." };
+    }
+  }
+
+  if (targetStatus === "DRAFT") {
+    try {
+      await prisma.paper.update({
+        where: { id: paperId },
+        data: {
+          status: "DRAFT",
+        },
+      });
+      return { success: true, status: "DRAFT" };
+    } catch {
+      return { success: false, error: "Failed to unpublish paper." };
+    }
+  }
+
+  if (targetStatus === "ARCHIVED") {
+    try {
+      await prisma.paper.update({
+        where: { id: paperId },
+        data: {
+          status: "ARCHIVED",
+        },
+      });
+      return { success: true, status: "ARCHIVED" };
+    } catch {
+      return { success: false, error: "Failed to archive paper." };
+    }
+  }
+
+  return { success: false, error: "Unsupported status change." };
 }
 
 // ============================================================
@@ -1192,6 +1269,7 @@ export async function getPaperQuestionsForTeacher(
   params: {
     chapterId: string;
     topicId?: string;
+    topicIds?: string[] | string;
     medium?: Medium;
     questionType?: QuestionType;
     difficulty?: DifficultyLevel;
@@ -1204,13 +1282,27 @@ export async function getPaperQuestionsForTeacher(
   const pageSize = Math.min(100, Math.max(1, Number(params.pageSize) || 50));
   const mySubjects = await assignedSubjectIds(teacher);
 
+  const topicIdsList: string[] = [];
+  if (Array.isArray(params.topicIds)) {
+    topicIdsList.push(...params.topicIds.filter(Boolean));
+  } else if (typeof params.topicIds === "string" && params.topicIds.trim().length > 0) {
+    topicIdsList.push(
+      ...params.topicIds
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    );
+  } else if (params.topicId) {
+    topicIdsList.push(params.topicId.trim());
+  }
+
   const where: Prisma.QuestionWhereInput = {
     schoolId: teacher.schoolId,
     chapterId: params.chapterId,
     status: "APPROVED",
     isActive: true,
     subjectId: { in: mySubjects },
-    ...(params.topicId ? { topicId: params.topicId } : {}),
+    ...(topicIdsList.length > 0 ? { topicId: { in: topicIdsList } } : {}),
     ...(params.medium ? { medium: params.medium } : {}),
     ...(params.questionType ? { questionType: params.questionType } : {}),
     ...(params.difficulty ? { difficulty: params.difficulty } : {}),

@@ -135,7 +135,7 @@ export function AiGeneratorClient({
   const [topicId, setTopicId] = useState("");
   const [medium, setMedium] = useState<"ENGLISH" | "GUJARATI">("ENGLISH");
   const [questionType, setQuestionType] = useState("MCQ");
-  const [quantity, setQuantity] = useState<number>(2);
+  const [quantity, setQuantity] = useState<number>(1);
   const [previousYear, setPreviousYear] = useState(false);
   const [examYear, setExamYear] = useState("");
 
@@ -661,11 +661,18 @@ export function AiGeneratorClient({
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border/50 pt-4">
-            {gatewayDown && (
+            {gatewayDown ? (
               <p className="mr-auto text-xs text-red-400">
                 Generation is unavailable while the AI gateway is offline.
               </p>
-            )}
+            ) : gateway.provider === "ollama" ? (
+              <p className="mr-auto text-xs text-amber-500/90 flex items-center gap-1.5">
+                <span>⚡</span>
+                <span>
+                  Ollama CPU inference: Generating <strong>1–2 questions</strong> at a time is fastest (~1–3 mins).
+                </span>
+              </p>
+            ) : null}
             <Button
               type="button"
               onClick={generate}
@@ -675,7 +682,7 @@ export function AiGeneratorClient({
             >
               {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {generating
-                ? `Generating ${quantity} question${quantity > 1 ? "s" : ""} via Ollama… (~30–50s per question)`
+                ? `Generating ${quantity} question${quantity > 1 ? "s" : ""} via ${gateway.provider === "ollama" ? "Ollama" : "OmniRoute"}…`
                 : `Generate ${quantity} questions`}
             </Button>
           </div>
@@ -999,7 +1006,7 @@ export function AiGeneratorClient({
           </p>
           <div className="mt-4 flex items-center gap-2 text-[11px] text-muted-foreground">
             <XCircle className={cn("h-3.5 w-3.5", gatewayDown ? "text-red-400" : gateway.online ? "text-emerald-400" : "")} />
-            Require local Ollama service at <code className="rounded bg-muted px-1 py-0.5">{gateway.displayUrl}</code>
+            Requires {gateway.provider === "ollama" ? "Ollama" : "OmniRoute"} service at <code className="rounded bg-muted px-1 py-0.5">{gateway.displayUrl}</code>
             {gatewayChecking ? " — checking…" : gateway.online ? " — connected" : " — offline"}
           </div>
         </div>

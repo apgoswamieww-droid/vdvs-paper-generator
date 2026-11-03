@@ -10,7 +10,7 @@ import type {
 
 import type { MobileTeacher } from "@/lib/mobile-api";
 import prisma from "@/lib/prisma";
-import { questionScopeFor } from "@/lib/question-scope";
+import { questionScopeFor, teacherSubjectIds } from "@/lib/question-scope";
 import type { QuestionFilterInput } from "@/lib/validations";
 
 export type TeacherQuestionSubjectDTO = {
@@ -354,10 +354,24 @@ export async function listTeacherReviewQueue(
   meta: { page: number; pageSize: number; total: number; totalPages: number };
 }> {
   const codeTerm = (query.search ?? "").replace(/^#/, "");
+  const mySubjects = await teacherSubjectIds(teacher.id);
+
+  const assignmentFilter: Prisma.QuestionWhereInput =
+    mySubjects.length > 0
+      ? {
+          OR: [
+            { assignedTeacherId: teacher.id },
+            { assignedTeacherId: null, subjectId: { in: mySubjects } },
+          ],
+        }
+      : {
+          OR: [{ assignedTeacherId: teacher.id }, { assignedTeacherId: null }],
+        };
+
   const where: Prisma.QuestionWhereInput = {
     schoolId: teacher.schoolId,
     status: "PENDING",
-    assignedTeacherId: teacher.id,
+    ...assignmentFilter,
     ...(query.search
       ? {
           OR: [
@@ -398,12 +412,26 @@ export async function getTeacherReviewQuestionById(
   teacher: MobileTeacher,
   questionId: string
 ): Promise<TeacherQuestionDetailDTO | null> {
+  const mySubjects = await teacherSubjectIds(teacher.id);
+
+  const assignmentFilter: Prisma.QuestionWhereInput =
+    mySubjects.length > 0
+      ? {
+          OR: [
+            { assignedTeacherId: teacher.id },
+            { assignedTeacherId: null, subjectId: { in: mySubjects } },
+          ],
+        }
+      : {
+          OR: [{ assignedTeacherId: teacher.id }, { assignedTeacherId: null }],
+        };
+
   const question = await prisma.question.findFirst({
     where: {
       id: questionId,
       schoolId: teacher.schoolId,
       status: "PENDING",
-      assignedTeacherId: teacher.id,
+      ...assignmentFilter,
     },
     select: QUESTION_DETAIL_SELECT,
   });

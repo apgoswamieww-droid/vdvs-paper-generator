@@ -8,6 +8,10 @@ const {
 } = vi.hoisted(() => ({
   prismaMock: {
     user: { findFirst: vi.fn() },
+    pushSubscription: {
+      upsert: vi.fn(),
+      deleteMany: vi.fn(),
+    },
   },
   getNotificationsMock: vi.fn(),
   markNotificationsReadMock: vi.fn(),
@@ -26,6 +30,10 @@ import {
   OPTIONS,
 } from "@/app/api/app/teacher/notifications/route";
 import { POST as markRead } from "@/app/api/app/teacher/notifications/read/route";
+import {
+  POST as subscribePush,
+  DELETE as unsubscribePush,
+} from "@/app/api/app/teacher/notifications/subscribe/route";
 import { signMobileToken } from "@/lib/jwt";
 
 const BASE_URL = "http://localhost:3000/api/app/teacher/notifications";
@@ -185,5 +193,50 @@ describe("POST /api/app/teacher/notifications/read", () => {
 
     expect(res.status).toBe(400);
     expect(markNotificationsReadMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST & DELETE /api/app/teacher/notifications/subscribe", () => {
+  it("registers an Expo push token for the teacher", async () => {
+    prismaMock.pushSubscription.upsert.mockResolvedValue({ id: "sub_1" });
+
+    const res = await subscribePush(
+      makeRequest("http://localhost:3000/api/app/teacher/notifications/subscribe", {
+        token: tokenFor(),
+        method: "POST",
+        body: { token: "ExponentPushToken[mock-teacher-token]", platform: "EXPO_RN" },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toEqual({ ok: true, id: "sub_1" });
+    expect(prismaMock.pushSubscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { endpoint: "ExponentPushToken[mock-teacher-token]" },
+      })
+    );
+  });
+
+  it("removes an Expo push token on logout", async () => {
+    prismaMock.pushSubscription.deleteMany.mockResolvedValue({ count: 1 });
+
+    const res = await unsubscribePush(
+      makeRequest("http://localhost:3000/api/app/teacher/notifications/subscribe", {
+        token: tokenFor(),
+        method: "DELETE",
+        body: { token: "ExponentPushToken[mock-teacher-token]" },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toEqual({ ok: true, removed: 1 });
+    expect(prismaMock.pushSubscription.deleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: "teacher_1",
+        endpoint: "ExponentPushToken[mock-teacher-token]",
+      },
+    });
   });
 });

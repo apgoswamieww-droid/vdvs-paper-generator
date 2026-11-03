@@ -42,6 +42,7 @@ export type SavePaperRequest = z.infer<typeof savePaperSchema>;
 export const paperQuestionQuerySchema = z.object({
   chapterId: z.string().trim().min(1, "Chapter is required."),
   topicId: z.string().trim().optional(),
+  topicIds: z.string().trim().optional(),
   medium: z.enum(["ENGLISH", "GUJARATI", "HINDI"]).optional(),
   questionType: z
     .enum([

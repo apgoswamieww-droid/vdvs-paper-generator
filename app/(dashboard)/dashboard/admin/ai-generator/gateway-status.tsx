@@ -13,6 +13,12 @@ export type GatewayState = {
   detail: string;
 };
 
+function getProviderLabel(provider?: string): string {
+  if (provider === "ollama") return "Ollama";
+  if (provider === "omniroute") return "OmniRoute";
+  return provider ? provider.toUpperCase() : "AI";
+}
+
 // ------------------------------------------------------------
 //  Pill — "AI online / offline / checking…"
 // ------------------------------------------------------------
@@ -27,7 +33,7 @@ export function GatewayStatusPill({
   onRecheck: () => void;
 }) {
   const online = gateway.online;
-  const providerLabel = "Ollama";
+  const providerLabel = getProviderLabel(gateway.provider);
 
   return (
     <div className="flex items-center gap-1.5">
@@ -42,7 +48,7 @@ export function GatewayStatusPill({
         )}
         title={
           checking
-            ? "Checking local Ollama service…"
+            ? `Checking ${providerLabel} service…`
             : online
               ? `AI ready via ${providerLabel} (${gateway.displayUrl}, model: ${gateway.model})`
               : `AI unreachable (${providerLabel}) at ${gateway.displayUrl} — ${gateway.detail}`
@@ -56,7 +62,7 @@ export function GatewayStatusPill({
           <WifiOff className="h-3 w-3" />
         )}
         {checking
-          ? "Checking Ollama…"
+          ? `Checking ${providerLabel}…`
           : online
             ? `AI online (${providerLabel}: ${gateway.model})`
             : `AI offline (${providerLabel})`}
@@ -66,7 +72,7 @@ export function GatewayStatusPill({
         variant="ghost"
         size="icon"
         className="h-7 w-7"
-        title="Re-check Ollama status"
+        title={`Re-check ${providerLabel} status`}
         disabled={checking}
         onClick={onRecheck}
       >
@@ -77,37 +83,61 @@ export function GatewayStatusPill({
 }
 
 // ------------------------------------------------------------
-//  Banner — setup help shown while Ollama is unreachable
+//  Banner — setup help shown while AI service is unreachable
 // ------------------------------------------------------------
 
 export function GatewayOfflineBanner({ gateway }: { gateway: GatewayState }) {
+  const isOllama = gateway.provider === "ollama";
+  const providerLabel = getProviderLabel(gateway.provider);
+
   return (
     <div className="space-y-2.5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
       <div className="flex items-center gap-2.5">
         <ServerCog className="h-4 w-4 shrink-0" />
         <p>
-          Local Ollama service is <strong className="font-semibold">not ready</strong> at{" "}
+          The {providerLabel} service is <strong className="font-semibold">not ready</strong> at{" "}
           <code className="rounded bg-red-500/15 px-1.5 py-0.5 text-xs">{gateway.displayUrl}</code>
           <span className="text-red-400/80"> — {gateway.detail}</span>
         </p>
       </div>
       <ul className="ml-6 list-disc space-y-1 text-xs text-red-300/80">
+        {isOllama ? (
+          <>
+            <li>
+              Make sure the local <strong>Ollama</strong> service is running on this computer (launch the Ollama app or run{" "}
+              <code className="rounded bg-red-500/15 px-1 py-0.5">ollama serve</code> in terminal).
+            </li>
+            <li>
+              If the model <code className="rounded bg-red-500/15 px-1 py-0.5">{gateway.model}</code> is missing, download it by running{" "}
+              <code className="rounded bg-red-500/15 px-1 py-0.5">ollama pull {gateway.model}</code> in your terminal.
+            </li>
+            <li>
+              Check <code className="rounded bg-red-500/15 px-1 py-0.5">OLLAMA_BASE_URL</code> (default:{" "}
+              <code className="rounded bg-red-500/15 px-1 py-0.5">http://127.0.0.1:11434</code>) and{" "}
+              <code className="rounded bg-red-500/15 px-1 py-0.5">OLLAMA_MODEL</code> in{" "}
+              <code className="rounded bg-red-500/15 px-1 py-0.5">.env</code>.
+            </li>
+          </>
+        ) : (
+          <>
+            <li>
+              Start the local <strong>OmniRoute</strong> service on this computer (it serves an OpenAI-compatible API on port{" "}
+              <code className="rounded bg-red-500/15 px-1 py-0.5">20128</code> by default).
+            </li>
+            <li>
+              Or configure <code className="rounded bg-red-500/15 px-1 py-0.5">OMNIROUTES_BASE_URL</code> in{" "}
+              <code className="rounded bg-red-500/15 px-1 py-0.5">.env</code> to point to your reachable gateway endpoint
+              (default: <code className="rounded bg-red-500/15 px-1 py-0.5">http://localhost:20128/v1</code>).
+            </li>
+            <li>
+              Optionally set <code className="rounded bg-red-500/15 px-1 py-0.5">OMNIROUTES_API_KEY</code> if your gateway requires authentication,
+              and configure <code className="rounded bg-red-500/15 px-1 py-0.5">OMNIROUTES_MODEL</code> (default: <code className="rounded bg-red-500/15 px-1 py-0.5">auto</code>, currently{" "}
+              <span className="font-semibold">{gateway.model}</span>).
+            </li>
+          </>
+        )}
         <li>
-          Make sure Ollama is running on this computer. You can launch the Ollama app or run{" "}
-          <code className="rounded bg-red-500/15 px-1 py-0.5">ollama serve</code> in your terminal.
-        </li>
-        <li>
-          Ensure the configured model is installed: run{" "}
-          <code className="rounded bg-red-500/15 px-1 py-0.5">ollama pull {gateway.model || "gemma3:4b"}</code>.
-        </li>
-        <li>
-          Verify your <code className="rounded bg-red-500/15 px-1 py-0.5">OLLAMA_BASE_URL</code> (default:{" "}
-          <code className="rounded bg-red-500/15 px-1 py-0.5">http://localhost:11434</code>) and{" "}
-          <code className="rounded bg-red-500/15 px-1 py-0.5">OLLAMA_MODEL</code> in{" "}
-          <code className="rounded bg-red-500/15 px-1 py-0.5">.env</code>.
-        </li>
-        <li>
-          After starting Ollama or updating <code className="rounded bg-red-500/15 px-1 py-0.5">.env</code>, press the{" "}
+          After starting {providerLabel} or updating <code className="rounded bg-red-500/15 px-1 py-0.5">.env</code>, press the{" "}
           <strong>Re-check</strong> button above.
         </li>
       </ul>

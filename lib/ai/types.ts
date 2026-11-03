@@ -9,14 +9,6 @@ export class AiError extends Error {
   }
 }
 
-export class OllamaError extends AiError {
-  constructor(message: string) {
-    super(message);
-    this.name = "OllamaError";
-  }
-}
-
-// For backwards compatibility during transition
 export class OmniRouteError extends AiError {
   constructor(message: string) {
     super(message);
@@ -24,7 +16,14 @@ export class OmniRouteError extends AiError {
   }
 }
 
-export type AiProviderType = "ollama";
+export class OllamaError extends AiError {
+  constructor(message: string) {
+    super(message);
+    this.name = "OllamaError";
+  }
+}
+
+export type AiProviderType = "omniroute" | "ollama";
 
 export type AiChatOptions = {
   system: string;
