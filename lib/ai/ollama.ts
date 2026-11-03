@@ -1,16 +1,17 @@
 // ============================================================
 //  Local Ollama AI Provider Client
-//  Connects to local Ollama (http://localhost:11434) for AI question
+//  Connects to local Ollama (http://127.0.0.1:11434) for AI question
 //  generation and question translation.
 // ============================================================
 
 import { AiChatOptions, AiGatewayStatus, AiError, OllamaError } from "./types";
 
 export function ollamaConfig() {
-  const baseUrl = (process.env.OLLAMA_BASE_URL ?? "http://localhost:11434")
+  const baseUrl = (process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434")
+    .trim()
     .replace(/\/+$/, "")
     .replace(/\/v1\/?$/i, "");
-  const model = (process.env.OLLAMA_MODEL ?? "gemma3:4b").trim();
+  const model = (process.env.OLLAMA_MODEL ?? "qwen3:4b").trim();
   const defaultTimeoutMs = Number(process.env.OLLAMA_TIMEOUT_MS) || 300_000;
   return { baseUrl, model, defaultTimeoutMs };
 }
@@ -33,7 +34,7 @@ export function friendlyOllamaError(baseUrl: string, err: unknown, timeoutSec?: 
   if (err instanceof Error && err.name === "AbortError") {
     const secNotice = timeoutSec ? ` after ${timeoutSec}s` : "";
     return new OllamaError(
-      `Ollama request timed out${secNotice}. Local CPU inference takes ~45–60s per question. Try selecting 1 or 2 questions at a time, or increase OLLAMA_TIMEOUT_MS in .env.`
+      `Ollama request timed out${secNotice}. Local inference takes ~30–60s per question on CPU. Try generating fewer questions at a time, or increase OLLAMA_TIMEOUT_MS in .env.`
     );
   }
 
@@ -44,7 +45,7 @@ export function friendlyOllamaError(baseUrl: string, err: unknown, timeoutSec?: 
     case "ECONNREFUSED":
       return new OllamaError(
         `Ollama service is not running at ${displayUrl}. ` +
-          "Please start Ollama (run 'ollama serve' in terminal or open the Ollama app)."
+          "Please start Ollama (run 'ollama serve' in terminal or launch the Ollama app)."
       );
     case "ENOTFOUND":
     case "EAI_AGAIN":
@@ -70,7 +71,7 @@ export async function ollamaChat(opts: AiChatOptions): Promise<string> {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(`${baseUrl}/v1/chat/completions`, {
+    const res = await fetch(`${baseUrl}/api/chat`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -81,9 +82,11 @@ export async function ollamaChat(opts: AiChatOptions): Promise<string> {
           { role: "system", content: opts.system },
           { role: "user", content: opts.user },
         ],
-        temperature: opts.temperature ?? 0.3,
-        max_tokens: opts.maxTokens ?? 2500,
-        ...(opts.jsonMode ? { response_format: { type: "json_object" } } : {}),
+        stream: false,
+        options: {
+          temperature: opts.temperature ?? 0.3,
+          num_predict: opts.maxTokens ?? 4000,
+        },
       }),
       signal: controller.signal,
       cache: "no-store",
@@ -94,11 +97,26 @@ export async function ollamaChat(opts: AiChatOptions): Promise<string> {
       throw new OllamaError(`Ollama responded with HTTP ${res.status}: ${detail.slice(0, 200)}`);
     }
 
-    const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
-    const content = data.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content.trim()) {
+    const data = (await res.json()) as {
+      message?: { content?: unknown; thinking?: unknown };
+      error?: string;
+    };
+
+    if (data.error) {
+      throw new OllamaError(`Ollama error: ${data.error}`);
+    }
+
+    const content =
+      typeof data.message?.content === "string" && data.message.content.trim()
+        ? data.message.content
+        : typeof data.message?.thinking === "string" && data.message.thinking.trim()
+          ? data.message.thinking
+          : null;
+
+    if (!content) {
       throw new OllamaError("Ollama returned an empty response.");
     }
+
     return content;
   } catch (err) {
     throw friendlyOllamaError(baseUrl, err, Math.round(timeoutMs / 1000));
