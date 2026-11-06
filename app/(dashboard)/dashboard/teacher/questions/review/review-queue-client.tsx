@@ -1,13 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AdvancedCustomEditor } from "@/components/editor/advanced-custom-editor";
 import { KaTeXRenderer } from "@/components/shared/katex-text";
+import {
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import {
   Select,
   SelectContent,
@@ -183,6 +188,66 @@ export function ReviewQueueClient({
 
   const rowMeta = (row: ReviewQuestionRow) =>
     [row.className, row.subjectName, row.chapterName, row.topicName].filter(Boolean).join(" · ");
+
+  const approvedColumns = useMemo<ColumnDef<ReviewQuestionRow>[]>(() => [
+    {
+      accessorKey: "code",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="ID" />,
+      cell: ({ row }) => <span className="font-mono text-xs text-muted-foreground">#{row.original.code}</span>,
+    },
+    {
+      accessorKey: "questionText",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Question" />,
+      cell: ({ row }) => (
+        <div className="max-w-md line-clamp-2">
+          <KaTeXRenderer text={row.original.questionText} />
+        </div>
+      ),
+    },
+    {
+      id: "scope",
+      header: "Class / Subject",
+      accessorFn: (row) => rowMeta(row),
+      cell: ({ row }) => <span className="text-xs text-muted-foreground">{rowMeta(row.original)}</span>,
+    },
+    {
+      accessorKey: "difficulty",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Difficulty" />,
+      cell: ({ row }) => (
+        <span className="inline-flex rounded-md px-2 py-0.5 text-xs font-medium bg-muted">
+          {row.original.difficulty}
+        </span>
+      ),
+    },
+    {
+      accessorKey: "bloomLevel",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Bloom" />,
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {row.original.bloomLevel ?? "REMEMBER"}
+        </span>
+      ),
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: () => (
+        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
+          <CheckCircle2 className="h-3 w-3" />
+          APPROVED
+        </span>
+      ),
+    },
+    {
+      accessorKey: "createdAt",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Approved Date" />,
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {formatDate(row.original.createdAt)}
+        </span>
+      ),
+    },
+  ], []);
 
   const PendingCard = ({ row }: { row: ReviewQuestionRow }) => {
     const isOpen = editingId === row.id;
@@ -494,35 +559,24 @@ export function ReviewQueueClient({
         </TabsContent>
 
         <TabsContent value="approved" className="space-y-4">
-          {done.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/20 px-6 py-14 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10">
-                <ShieldCheck className="h-6 w-6 text-emerald-400" />
+          <DataTable
+            columns={approvedColumns}
+            data={done}
+            searchKey="questionText"
+            searchPlaceholder="Search approved questions…"
+            pageSizeOptions={[10, 25, 50]}
+            initialPageSize={10}
+            exportFilename="approved_questions.csv"
+            emptyMessage={
+              <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+                <ShieldCheck className="h-8 w-8 text-emerald-400 mb-2" />
+                <span className="font-semibold text-foreground">Nothing approved yet</span>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Questions you approve will be listed here.
+                </p>
               </div>
-              <p className="font-[Rasa] mt-3 text-base font-semibold">Nothing approved yet</p>
-              <p className="mt-1 max-w-sm text-xs text-muted-foreground">Questions you approve will be listed here.</p>
-            </div>
-          ) : (
-            done.map((row) => (
-              <Card key={row.id} className="border-border/50">
-                <CardContent className="space-y-2 pt-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs text-muted-foreground">
-                      <span className="font-mono">#{row.code}</span> · {rowMeta(row)}
-                    </div>
-                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-400">
-                      <CheckCircle2 className="h-3 w-3" />
-                      APPROVED
-                    </span>
-                  </div>
-                  <p className="font-[Nunito] text-sm leading-relaxed">{row.questionText}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {row.difficulty} · Bloom {row.bloomLevel ?? "REMEMBER"} · Approved {formatDate(row.createdAt)}
-                  </p>
-                </CardContent>
-              </Card>
-            ))
-          )}
+            }
+          />
         </TabsContent>
       </Tabs>
     </div>

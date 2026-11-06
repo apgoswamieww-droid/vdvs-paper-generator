@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   Palette,
   Globe,
@@ -20,13 +21,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import {
   Dialog,
   DialogContent,
@@ -79,15 +76,6 @@ export function WhiteLabelTab({ schools }: WhiteLabelTabProps) {
     (s) => s.whiteLabelConfig && s.whiteLabelConfig.enabled
   ).length;
 
-  const filteredSchools = schools.filter(
-    (s) =>
-      !search ||
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.slug.toLowerCase().includes(search.toLowerCase()) ||
-      (s.whiteLabelConfig?.customDomain &&
-        s.whiteLabelConfig.customDomain.toLowerCase().includes(search.toLowerCase()))
-  );
-
   const handleOpenConfig = (school: SchoolRow) => {
     setSelectedSchool(school);
     const config = school.whiteLabelConfig || { enabled: false, hidePlatformBranding: false };
@@ -111,6 +99,162 @@ export function WhiteLabelTab({ schools }: WhiteLabelTabProps) {
     setFooterText(config.footerText || `© ${new Date().getFullYear()} ${school.name}. All rights reserved.`);
     setHidePlatformBranding(Boolean(config.hidePlatformBranding));
   };
+
+  const columns = useMemo<ColumnDef<SchoolRow>[]>(() => [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="School Tenant" />,
+      cell: ({ row }) => {
+        const school = row.original;
+        const wl = school.whiteLabelConfig;
+        return (
+          <div className="flex items-center gap-3">
+            {wl?.logoUrl ? (
+              <img
+                src={wl.logoUrl}
+                alt={school.name}
+                className="w-8 h-8 rounded-lg object-contain bg-background border p-0.5"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                {school.name.substring(0, 2).toUpperCase()}
+              </div>
+            )}
+            <div>
+              <p className="font-semibold text-sm text-foreground">
+                {wl?.brandName || school.name}
+              </p>
+              <p className="text-xs text-muted-foreground font-mono">
+                /{school.slug}
+              </p>
+            </div>
+          </div>
+        );
+      },
+      filterFn: (row, id, filterValue) => {
+        const q = String(filterValue || "").toLowerCase().trim();
+        if (!q) return true;
+        const name = row.original.name.toLowerCase();
+        const slug = row.original.slug.toLowerCase();
+        const cd = (row.original.whiteLabelConfig?.customDomain || "").toLowerCase();
+        return name.includes(q) || slug.includes(q) || cd.includes(q);
+      },
+    },
+    {
+      accessorKey: "planTier",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Plan Tier" />,
+      cell: ({ row }) => {
+        const tier = row.original.planTier;
+        return (
+          <span
+            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+              tier === "ENTERPRISE"
+                ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
+                : tier === "PRO"
+                ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20"
+                : "bg-muted text-muted-foreground border-border"
+            }`}
+          >
+            {tier}
+          </span>
+        );
+      },
+    },
+    {
+      id: "status",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="White-Label Status" />,
+      accessorFn: (row) => Boolean(row.whiteLabelConfig?.enabled),
+      cell: ({ row }) => {
+        const isEnabled = Boolean(row.original.whiteLabelConfig?.enabled);
+        return isEnabled ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            Active White-Label
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground px-2 py-0.5 rounded-full bg-muted/60">
+            Standard Platform
+          </span>
+        );
+      },
+    },
+    {
+      id: "customDomain",
+      header: "Custom Domain",
+      accessorFn: (row) => row.whiteLabelConfig?.customDomain ?? "",
+      cell: ({ row }) => {
+        const cd = row.original.whiteLabelConfig?.customDomain;
+        return cd ? (
+          <span className="text-primary font-medium hover:underline flex items-center gap-1 text-xs font-mono">
+            {cd}
+            <ExternalLink className="w-3 h-3" />
+          </span>
+        ) : (
+          <span className="text-muted-foreground text-xs">—</span>
+        );
+      },
+    },
+    {
+      id: "brandColors",
+      header: "Brand Colors",
+      cell: ({ row }) => {
+        const wl = row.original.whiteLabelConfig;
+        const isEnabled = Boolean(wl?.enabled);
+        return isEnabled && wl?.primaryColor ? (
+          <div className="flex items-center gap-1.5">
+            <span
+              className="w-4 h-4 rounded-full border shadow-xs"
+              style={{ backgroundColor: wl.primaryColor }}
+              title={`Primary: ${wl.primaryColor}`}
+            />
+            {wl.secondaryColor && (
+              <span
+                className="w-4 h-4 rounded-full border shadow-xs"
+                style={{ backgroundColor: wl.secondaryColor }}
+                title={`Secondary: ${wl.secondaryColor}`}
+              />
+            )}
+            <span className="text-[11px] font-mono text-muted-foreground">
+              {wl.primaryColor}
+            </span>
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">Default</span>
+        );
+      },
+    },
+    {
+      id: "platformMark",
+      header: "Platform Mark",
+      cell: ({ row }) => {
+        const hidden = Boolean(row.original.whiteLabelConfig?.hidePlatformBranding);
+        return hidden ? (
+          <span className="text-emerald-600 dark:text-emerald-400 font-medium text-xs">
+            Hidden (100% White)
+          </span>
+        ) : (
+          <span className="text-muted-foreground text-xs">Platform badge shown</span>
+        );
+      },
+    },
+    {
+      id: "actions",
+      header: () => <div className="text-right">Action</div>,
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 text-xs font-[Nunito]"
+            onClick={() => handleOpenConfig(row.original)}
+          >
+            <Palette className="w-3.5 h-3.5" />
+            Branding Settings
+          </Button>
+        </div>
+      ),
+    },
+  ], []);
 
   const handleSave = () => {
     if (!selectedSchool) return;
@@ -182,173 +326,36 @@ export function WhiteLabelTab({ schools }: WhiteLabelTabProps) {
       </div>
 
       {/* Schools White-Labeling Table */}
-      <Card className="border-border/60">
-        <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4">
-          <div>
-            <CardTitle className="text-xl font-bold font-[Rasa] flex items-center gap-2">
-              <Globe className="w-5 h-5 text-primary" />
-              School Tenant Branding Directory
-            </CardTitle>
-            <CardDescription className="text-xs font-[Nunito]">
-              Select any school to enable or customize their brand identity, custom domain, and login experience.
-            </CardDescription>
-          </div>
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-xl font-bold font-[Rasa] flex items-center gap-2">
+            <Globe className="w-5 h-5 text-primary" />
+            School Tenant Branding Directory
+          </h2>
+          <p className="text-xs font-[Nunito] text-muted-foreground mt-0.5">
+            Select any school to enable or customize their brand identity, custom domain, and login experience.
+          </p>
+        </div>
 
-          <div className="relative w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search school or domain..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 h-9 text-xs"
-            />
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/30">
-                  <TableHead className="font-[Nunito] font-semibold text-xs">School Tenant</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">Plan Tier</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">White-Label Status</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">Custom Domain</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">Brand Colors</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">Platform Mark</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredSchools.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground text-sm">
-                      No schools found matching your search.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredSchools.map((school) => {
-                    const wl = school.whiteLabelConfig;
-                    const isEnabled = Boolean(wl?.enabled);
-
-                    return (
-                      <TableRow key={school.id} className="hover:bg-muted/30">
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            {wl?.logoUrl ? (
-                              <img
-                                src={wl.logoUrl}
-                                alt={school.name}
-                                className="w-8 h-8 rounded-lg object-contain bg-background border p-0.5"
-                              />
-                            ) : (
-                              <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
-                                {school.name.substring(0, 2).toUpperCase()}
-                              </div>
-                            )}
-                            <div>
-                              <p className="font-semibold text-sm text-foreground">
-                                {wl?.brandName || school.name}
-                              </p>
-                              <p className="text-xs text-muted-foreground font-mono">
-                                /{school.slug}
-                              </p>
-                            </div>
-                          </div>
-                        </TableCell>
-
-                        <TableCell>
-                          <span
-                            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
-                              school.planTier === "ENTERPRISE"
-                                ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
-                                : school.planTier === "PRO"
-                                ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20"
-                                : "bg-muted text-muted-foreground border-border"
-                            }`}
-                          >
-                            {school.planTier}
-                          </span>
-                        </TableCell>
-
-                        <TableCell>
-                          {isEnabled ? (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                              Active White-Label
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground px-2 py-0.5 rounded-full bg-muted/60">
-                              Standard Platform
-                            </span>
-                          )}
-                        </TableCell>
-
-                        <TableCell className="text-xs font-mono">
-                          {wl?.customDomain ? (
-                            <span className="text-primary font-medium hover:underline flex items-center gap-1">
-                              {wl.customDomain}
-                              <ExternalLink className="w-3 h-3" />
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-
-                        <TableCell>
-                          {isEnabled && wl?.primaryColor ? (
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className="w-4 h-4 rounded-full border shadow-xs"
-                                style={{ backgroundColor: wl.primaryColor }}
-                                title={`Primary: ${wl.primaryColor}`}
-                              />
-                              {wl.secondaryColor && (
-                                <span
-                                  className="w-4 h-4 rounded-full border shadow-xs"
-                                  style={{ backgroundColor: wl.secondaryColor }}
-                                  title={`Secondary: ${wl.secondaryColor}`}
-                                />
-                              )}
-                              <span className="text-[11px] font-mono text-muted-foreground">
-                                {wl.primaryColor}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">Default</span>
-                          )}
-                        </TableCell>
-
-                        <TableCell className="text-xs">
-                          {wl?.hidePlatformBranding ? (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                              Hidden (100% White)
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">Platform badge shown</span>
-                          )}
-                        </TableCell>
-
-                        <TableCell className="text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 gap-1.5 text-xs font-[Nunito]"
-                            onClick={() => handleOpenConfig(school)}
-                          >
-                            <Palette className="w-3.5 h-3.5" />
-                            Branding Settings
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+        <DataTable
+          columns={columns}
+          data={schools}
+          searchKey="name"
+          searchPlaceholder="Search school or domain..."
+          pageSizeOptions={[10, 25, 50]}
+          initialPageSize={10}
+          exportFilename="school_whitelabel_directory.csv"
+          emptyMessage={
+            <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+              <Globe className="h-8 w-8 opacity-40 mb-2" />
+              <span className="font-semibold text-foreground">No schools found</span>
+              <p className="text-xs text-muted-foreground mt-1">
+                No school tenant matches your search criteria.
+              </p>
+            </div>
+          }
+        />
+      </div>
 
       {/* White-Labeling Configuration Modal */}
       {selectedSchool && (

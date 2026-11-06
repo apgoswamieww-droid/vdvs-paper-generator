@@ -6,8 +6,13 @@
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import type { ColumnDef } from "@tanstack/react-table";
 import { formatDateISO } from "@/lib/utils";
 import { nodeLabel, taxLabel } from "@/lib/taxonomy-label";
+import {
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import {
   listQuestions,
   deleteQuestion,
@@ -268,8 +273,209 @@ export function QuestionsClient({
   // skeleton instead of a premature "no results" row.
   const awaitingFirstPage = mode === "list" && data === IDLE_DATA;
   const loadingRows = isPending || awaitingFirstPage;
-  const from = meta.total === 0 ? 0 : (meta.page - 1) * meta.pageSize + 1;
-  const to = Math.min(meta.page * meta.pageSize, meta.total);
+
+  const columns = useMemo<ColumnDef<QuestionListDTO>[]>(() => [
+    {
+      accessorKey: "code",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="ID" />,
+      cell: ({ row }) => (
+        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+          #{row.original.code}
+        </span>
+      ),
+    },
+    {
+      accessorKey: "questionText",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Question" />,
+      cell: ({ row }) => {
+        const q = row.original;
+        return (
+          <div className="max-w-md">
+            <div className="line-clamp-2">
+              <KaTeXRenderer text={q.questionText} />
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {q.previousYearTag && (
+                <Badge variant="outline" className="text-[10px] border-primary/30 text-primary">
+                  {q.previousYearTag}
+                </Badge>
+              )}
+              {q.createdByAi && (
+                <Badge variant="outline" className="text-[10px] border-fuchsia-500/40 text-fuchsia-400">
+                  AI
+                </Badge>
+              )}
+              {q.createdByAi && q.status === "PENDING" && (
+                <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-400">
+                  Pending
+                </Badge>
+              )}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "medium",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Medium" />,
+      cell: ({ row }) => {
+        const q = row.original;
+        return (
+          <div>
+            <Badge variant="secondary" className="text-[11px]">
+              {MEDIUM_LABELS[q.medium] ?? q.medium}
+            </Badge>
+            {q.linked && (
+              <Badge
+                variant="outline"
+                className="mt-1 block w-fit border-emerald-500/40 text-[10px] text-emerald-400"
+              >
+                EN/GUJ Linked
+              </Badge>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "questionType",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Type" />,
+      cell: ({ row }) => (
+        <Badge variant="secondary" className="text-[11px]">
+          {TYPE_LABELS[row.original.questionType] ?? row.original.questionType}
+        </Badge>
+      ),
+    },
+    {
+      accessorKey: "difficulty",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Difficulty" />,
+      cell: ({ row }) => {
+        const q = row.original;
+        return (
+          <span
+            className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${DIFFICULTY_STYLES[q.difficulty]}`}
+          >
+            {q.difficulty[0] + q.difficulty.slice(1).toLowerCase()}
+          </span>
+        );
+      },
+    },
+    {
+      accessorKey: "marks",
+      header: ({ column }) => (
+        <div className="text-center">
+          <DataTableColumnHeader column={column} title="Marks" />
+        </div>
+      ),
+      cell: ({ row }) => <div className="text-center tabular-nums">{row.original.marks}</div>,
+    },
+    {
+      accessorKey: "bloomLevel",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Bloom" />,
+      cell: ({ row }) => {
+        const bl = row.original.bloomLevel;
+        return (
+          <span className="text-xs text-muted-foreground">
+            {bl ? bl[0] + bl.slice(1).toLowerCase() : "—"}
+          </span>
+        );
+      },
+    },
+    {
+      id: "scope",
+      header: "Scope",
+      cell: ({ row }) => {
+        const q = row.original;
+        return (
+          <div className="text-xs text-muted-foreground">
+            <div>{q.subject?.name ?? "—"}</div>
+            {q.chapter && <span className="block text-muted-foreground/60">{q.chapter.name}</span>}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "createdAt",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Added" />,
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {formatDateISO(row.original.createdAt)}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      header: () => <div className="w-20 text-right">Actions</div>,
+      cell: ({ row }) => {
+        const q = row.original;
+        return (
+          <div className="flex justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+            {canAssign(q) && (
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Assign to a teacher"
+                title="Assign to a teacher for review"
+                onClick={() => {
+                  setAssignTeacherId("");
+                  setAssignTarget(q);
+                }}
+                className="text-muted-foreground hover:text-primary"
+              >
+                <UserCheck className="h-3 w-3" />
+              </Button>
+            )}
+            {!q.linked && (
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label="Add bilingual translation"
+                title="Add bilingual translation (other medium)"
+                onClick={() => {
+                  router.push(`/dashboard/questions/new?link=${q.id}`);
+                }}
+                className="text-muted-foreground hover:text-primary"
+              >
+                <Languages className="h-3 w-3" />
+              </Button>
+            )}
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="View question details"
+              onClick={() => {
+                setViewId(q.id);
+                setViewOpen(true);
+              }}
+            >
+              <Eye className="h-3 w-3" />
+            </Button>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Edit question"
+              onClick={() => {
+                router.push(editHref(q.id));
+              }}
+            >
+              <Pencil className="h-3 w-3" />
+            </Button>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Delete question"
+              onClick={() => {
+                setDeleteTarget(q);
+              }}
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <Trash2 className="h-3 w-3" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ], [router, isAdmin]);
 
   return (
     <div className="space-y-4">
@@ -442,8 +648,8 @@ export function QuestionsClient({
       </Card>
 
       {/* ------- Table ------- */}
-      <Card>
-        {mode === "idle" ? (
+      {mode === "idle" ? (
+        <Card>
           <div className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
             <Search className="h-8 w-8 text-muted-foreground/40" />
             <div className="space-y-1">
@@ -461,254 +667,51 @@ export function QuestionsClient({
               Show all questions
             </Button>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="w-20">ID</TableHead>
-                  <TableHead>Question</TableHead>
-                  <TableHead>Medium</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Difficulty</TableHead>
-                  <TableHead className="text-center">Marks</TableHead>
-                  <TableHead>Bloom</TableHead>
-                  <TableHead>Scope</TableHead>
-                  <TableHead>Added</TableHead>
-                  <TableHead className="w-16" />
-                </TableRow>
-              </TableHeader>
-              <TableBody className={loadingRows ? "opacity-50" : ""}>
-                {loadingRows &&
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <TableRow key={`skel-${i}`}>
-                      {Array.from({ length: 10 }).map((__, j) => (
-                        <TableCell key={j}>
-                          <Skeleton className="h-4 w-full" />
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                {!loadingRows && items.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={10}
-                      className="h-32 text-center text-muted-foreground"
-                    >
-                      No questions match these filters.
-                    </TableCell>
-                  </TableRow>
-                )}
-                {!loadingRows &&
-                  items.map((q) => (
-                    <TableRow
-                      key={q.id}
-                      className="cursor-pointer"
-                      onClick={() => {
-                        setViewId(q.id);
-                        setViewOpen(true);
-                      }}
-                    >
-                      <TableCell className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                        #{q.code}
-                      </TableCell>
-                      <TableCell className="max-w-sm">
-                        <div className="line-clamp-2">
-                          <KaTeXRenderer text={q.questionText} />
-                        </div>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {q.previousYearTag && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] border-primary/30 text-primary"
-                            >
-                              {q.previousYearTag}
-                            </Badge>
-                          )}
-                          {q.createdByAi && (
-                            <Badge variant="outline" className="text-[10px] border-fuchsia-500/40 text-fuchsia-400">
-                              AI
-                            </Badge>
-                          )}
-                          {q.createdByAi && q.status === "PENDING" && (
-                            <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-400">
-                              Pending
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className="text-[11px]">
-                          {MEDIUM_LABELS[q.medium] ?? q.medium}
-                        </Badge>
-                        {q.linked && (
-                          <Badge
-                            variant="outline"
-                            className="mt-1 block w-fit border-emerald-500/40 text-[10px] text-emerald-400"
-                          >
-                            EN/GUJ Linked
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className="text-[11px]">
-                          {TYPE_LABELS[q.questionType] ?? q.questionType}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${DIFFICULTY_STYLES[q.difficulty]}`}
-                        >
-                          {q.difficulty[0] +
-                            q.difficulty.slice(1).toLowerCase()}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-center tabular-nums">
-                        {q.marks}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {q.bloomLevel
-                          ? q.bloomLevel[0] +
-                          q.bloomLevel.slice(1).toLowerCase()
-                          : "—"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {q.subject?.name ?? "—"}
-                        {q.chapter && (
-                          <span className="block text-muted-foreground/60">
-                            {q.chapter.name}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {formatDateISO(q.createdAt)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-0.5">
-                          {canAssign(q) && (
-                            <Button
-                              size="icon-xs"
-                              variant="ghost"
-                              aria-label="Assign to a teacher"
-                              title="Assign to a teacher for review"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setAssignTeacherId("");
-                                setAssignTarget(q);
-                              }}
-                              className="text-muted-foreground hover:text-primary"
-                            >
-                              <UserCheck className="h-3 w-3" />
-                            </Button>
-                          )}
-                          {!q.linked && (
-                            <Button
-                              size="icon-xs"
-                              variant="ghost"
-                              aria-label="Add bilingual translation"
-                              title="Add bilingual translation (other medium)"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                router.push(`/dashboard/questions/new?link=${q.id}`);
-                              }}
-                              className="text-muted-foreground hover:text-primary"
-                            >
-                              <Languages className="h-3 w-3" />
-                            </Button>
-                          )}
-                          <Button
-                            size="icon-xs"
-                            variant="ghost"
-                            aria-label="View question details"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setViewId(q.id);
-                              setViewOpen(true);
-                            }}
-                          >
-                            <Eye className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            size="icon-xs"
-                            variant="ghost"
-                            aria-label="Edit question"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              router.push(editHref(q.id));
-                            }}
-                          >
-                            <Pencil className="h-3 w-3" />
-                          </Button>
-                          <Button
-                            size="icon-xs"
-                            variant="ghost"
-                            aria-label="Delete question"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteTarget(q);
-                            }}
-                            className="text-muted-foreground hover:text-destructive"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </Card>
-
-      {/* ------- Pagination ------- */}
-      {mode === "list" && !awaitingFirstPage && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            Showing{" "}
-            <span className="font-medium text-foreground">{from}</span>–
-            <span className="font-medium text-foreground">{to}</span> of{" "}
-            <span className="font-medium text-foreground">{meta.total}</span>
-          </span>
-          <div className="flex items-center gap-2">
-            <SelectFilter
-              placeholder="20 / page"
-              value={String(filters.pageSize ?? 20)}
-              onChange={(v) => setFilter("pageSize", v ? Number(v) : 20)}
-              items={[10, 20, 50].map((n) => ({
-                value: String(n),
-                label: `${n} / page`,
-              }))}
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={meta.page <= 1}
-              onClick={() =>
-                setFilters((f) => ({ ...f, page: (f.page ?? 1) - 1 }))
-              }
-              className="gap-1"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Prev
-            </Button>
-            <span className="px-2 text-foreground tabular-nums">
-              {meta.page} / {meta.totalPages}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={meta.page >= meta.totalPages}
-              onClick={() =>
-                setFilters((f) => ({ ...f, page: (f.page ?? 1) + 1 }))
-              }
-              className="gap-1"
-            >
-              Next
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+        </Card>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={items}
+          manualPagination={true}
+          pageCount={meta.totalPages}
+          pagination={{
+            pageIndex: meta.page - 1,
+            pageSize: meta.pageSize,
+          }}
+          onPaginationChange={(updater) => {
+            const next =
+              typeof updater === "function"
+                ? updater({
+                    pageIndex: meta.page - 1,
+                    pageSize: meta.pageSize,
+                  })
+                : updater;
+            setFilters((f) => ({
+              ...f,
+              page: next.pageIndex + 1,
+              pageSize: next.pageSize,
+            }));
+          }}
+          pageSizeOptions={[10, 20, 50, 100]}
+          initialPageSize={meta.pageSize}
+          loading={loadingRows}
+          onRowClick={(q) => {
+            setViewId(q.id);
+            setViewOpen(true);
+          }}
+          exportFilename="question_bank_export.csv"
+          emptyMessage={
+            <div className="flex flex-col items-center justify-center space-y-2 py-8 text-center text-muted-foreground">
+              <Search className="h-8 w-8 opacity-40" />
+              <span className="font-semibold text-foreground">
+                No questions match these filters.
+              </span>
+              <p className="text-xs text-muted-foreground">
+                Try modifying your filters or search keywords above.
+              </p>
+            </div>
+          }
+        />
       )}
 
       {/* ------- Dialogs ------- */}

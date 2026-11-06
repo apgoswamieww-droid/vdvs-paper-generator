@@ -1,19 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useConfirm } from "@/components/shared";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import {
   Dialog,
   DialogContent,
@@ -77,6 +73,50 @@ export function ClassesClient({
     }
   }
 
+  const columns = useMemo<ColumnDef<ClassLevelRow>[]>(() => [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Class Name" />,
+      cell: ({ row }) => (
+        <span className="font-[Nunito] text-sm font-medium">{row.original.name}</span>
+      ),
+    },
+    {
+      accessorKey: "students",
+      header: ({ column }) => (
+        <div className="text-center">
+          <DataTableColumnHeader column={column} title="Students" />
+        </div>
+      ),
+      cell: ({ row }) => (
+        <div className="text-center tabular-nums text-muted-foreground text-sm">
+          {row.original.students}
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: () => <div className="text-right">Actions</div>,
+      cell: ({ row }) => {
+        const c = row.original;
+        return (
+          <div className="flex justify-end">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title="Delete class"
+              className="text-red-400 hover:text-red-300"
+              disabled={deletingId === c.id}
+              onClick={() => void handleDelete(c)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ], [deletingId]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -99,56 +139,26 @@ export function ClassesClient({
         </div>
       )}
 
-      <Card className="border-border/50">
-        <CardHeader>
-          <CardTitle className="font-[Rasa] text-lg font-semibold">
-            All Classes ({classes.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Class</TableHead>
-                  <TableHead className="text-center">Students</TableHead>
-                  <TableHead className="w-16 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {classes.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={3} className="h-32 text-center text-muted-foreground">
-                      <GraduationCap className="mx-auto mb-2 h-6 w-6 opacity-40" />
-                      No classes yet — click “Add Class” to get started.
-                    </TableCell>
-                  </TableRow>
-                )}
-                {classes.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="font-[Nunito] text-sm font-medium">{c.name}</TableCell>
-                    <TableCell className="text-center tabular-nums text-muted-foreground">
-                      {c.students}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        title="Delete class"
-                        className="text-red-400 hover:text-red-300"
-                        disabled={deletingId === c.id}
-                        onClick={() => void handleDelete(c)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+      {/* shadcn DataTable Component */}
+      <DataTable
+        columns={columns}
+        data={classes}
+        searchKey="name"
+        searchPlaceholder="Search classes by name…"
+        pageSizeOptions={[10, 25, 50]}
+        initialPageSize={10}
+        exportFilename="classes_sections.csv"
+        emptyMessage={
+          <div className="flex flex-col items-center justify-center space-y-2 py-8 text-center text-muted-foreground">
+            <GraduationCap className="h-8 w-8 opacity-40" />
+            <span className="font-semibold text-foreground">
+              {classes.length === 0
+                ? "No classes yet — click “Add Class” to get started."
+                : "No classes match your search query."}
+            </span>
           </div>
-        </CardContent>
-      </Card>
+        }
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-sm">

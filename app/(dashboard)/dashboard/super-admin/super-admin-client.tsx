@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   Building2,
   FileText,
@@ -35,13 +36,9 @@ import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/shared";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import {
   Dialog,
   DialogContent,
@@ -457,6 +454,141 @@ export function SuperAdminClient({
     router.refresh();
   }
 
+  const schoolColumns = useMemo<ColumnDef<SchoolRow>[]>(() => [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="School" />,
+      cell: ({ row }) => (
+        <span className="font-[Nunito] text-sm font-medium">{row.original.name}</span>
+      ),
+      filterFn: (row, id, filterValue) => {
+        const q = String(filterValue || "").toLowerCase().trim();
+        if (!q) return true;
+        const name = row.original.name.toLowerCase();
+        const slug = row.original.slug.toLowerCase();
+        return name.includes(q) || slug.includes(q);
+      },
+    },
+    {
+      accessorKey: "slug",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Subdomain" />,
+      cell: ({ row }) => (
+        <span className="font-mono text-xs text-muted-foreground">{row.original.slug}</span>
+      ),
+    },
+    {
+      accessorKey: "planTier",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Plan" />,
+      cell: ({ row }) => (
+        <span className="inline-flex rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground/80">
+          {row.original.planTier}
+        </span>
+      ),
+    },
+    {
+      accessorKey: "teachers",
+      header: ({ column }) => (
+        <div className="text-center">
+          <DataTableColumnHeader column={column} title="Teachers" />
+        </div>
+      ),
+      cell: ({ row }) => (
+        <div className="text-center tabular-nums">{row.original.teachers}</div>
+      ),
+    },
+    {
+      accessorKey: "students",
+      header: ({ column }) => (
+        <div className="text-center">
+          <DataTableColumnHeader column={column} title="Students" />
+        </div>
+      ),
+      cell: ({ row }) => (
+        <div className="text-center tabular-nums">{row.original.students}</div>
+      ),
+    },
+    {
+      accessorKey: "isActive",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+      cell: ({ row }) => <StatusPill active={row.original.isActive} />,
+    },
+    {
+      accessorKey: "createdAt",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {new Date(row.original.createdAt).toLocaleDateString("en-US", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+          })}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      header: () => <div className="min-w-[340px] text-right">Actions</div>,
+      cell: ({ row }) => {
+        const s = row.original;
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 font-[Nunito] text-xs border-emerald-500/30 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400 dark:hover:text-emerald-300 dark:hover:bg-emerald-500/10"
+              disabled={isPending || isSeeding}
+              title={`Seed NCERT Science Curriculum into ${s.name}`}
+              onClick={() => handleOpenSeedModal(s)}
+            >
+              <BookOpen className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Seed Curriculum</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              disabled={isPending}
+              title="View details"
+              onClick={() => void openView(s)}
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              disabled={isPending}
+              title="Edit school"
+              onClick={() => void openEditSchool(s.id)}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={s.isActive ? "outline" : "default"}
+              size="sm"
+              className="h-8 gap-1.5 font-[Nunito] text-xs"
+              disabled={isPending}
+              onClick={() => handleToggleStatus(s)}
+            >
+              {s.isActive ? (
+                <>
+                  <PauseCircle className="h-3.5 w-3.5" />
+                  Suspend
+                </>
+              ) : (
+                <>
+                  <PlayCircle className="h-3.5 w-3.5" />
+                  Activate
+                </>
+              )}
+            </Button>
+          </div>
+        );
+      },
+    },
+  ], [isPending, isSeeding]);
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -564,117 +696,24 @@ export function SuperAdminClient({
 
       {/* Schools table */}
       {activeTab === "schools" && (
-        <Card className="border-border/50">
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle className="font-[Rasa] text-lg font-semibold">All Schools</CardTitle>
-          <p className="font-[Nunito] text-xs text-muted-foreground">{schools.length} tenants</p>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>School</TableHead>
-                  <TableHead>Subdomain</TableHead>
-                  <TableHead>Plan</TableHead>
-                  <TableHead className="text-center">Teachers</TableHead>
-                  <TableHead className="text-center">Students</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead className="min-w-[340px] text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody className={isPending ? "opacity-50" : ""}>
-                {schools.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
-                      No schools onboarded yet. Click “Onboard New School” to add your first tenant.
-                    </TableCell>
-                  </TableRow>
-                )}
-                {schools.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell className="font-[Nunito] text-sm font-medium">{s.name}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">{s.slug}</TableCell>
-                    <TableCell>
-                      <span className="inline-flex rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground/80">
-                        {s.planTier}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-center tabular-nums">{s.teachers}</TableCell>
-                    <TableCell className="text-center tabular-nums">{s.students}</TableCell>
-                    <TableCell>
-                      <StatusPill active={s.isActive} />
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {new Date(s.createdAt).toLocaleDateString("en-US", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                        timeZone: "UTC",
-                      })}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-8 gap-1.5 font-[Nunito] text-xs border-emerald-500/30 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400 dark:hover:text-emerald-300 dark:hover:bg-emerald-500/10"
-                          disabled={isPending || isSeeding}
-                          title={`Seed NCERT Science Curriculum into ${s.name}`}
-                          onClick={() => handleOpenSeedModal(s)}
-                        >
-                          <BookOpen className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                          <span>Seed Curriculum</span>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          disabled={isPending}
-                          title="View details"
-                          onClick={() => void openView(s)}
-                        >
-                          <Eye className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          disabled={isPending}
-                          title="Edit school"
-                          onClick={() => void openEditSchool(s.id)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant={s.isActive ? "outline" : "default"}
-                          size="sm"
-                          className="h-8 gap-1.5 font-[Nunito] text-xs"
-                          disabled={isPending}
-                          onClick={() => handleToggleStatus(s)}
-                        >
-                          {s.isActive ? (
-                            <>
-                              <PauseCircle className="h-3.5 w-3.5" />
-                              Suspend
-                            </>
-                          ) : (
-                            <>
-                              <PlayCircle className="h-3.5 w-3.5" />
-                              Activate
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+        <DataTable
+          columns={schoolColumns}
+          data={schools}
+          searchKey="name"
+          searchPlaceholder="Search school or subdomain..."
+          pageSizeOptions={[10, 25, 50]}
+          initialPageSize={10}
+          exportFilename="super_admin_schools.csv"
+          emptyMessage={
+            <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+              <Building2 className="h-8 w-8 opacity-40 mb-2" />
+              <span className="font-semibold text-foreground">No schools onboarded yet</span>
+              <p className="text-xs text-muted-foreground mt-1">
+                Click “Onboard New School” above to add your first tenant.
+              </p>
+            </div>
+          }
+        />
       )}
 
       {activeTab === "plans" && <PlansTab schools={schools} />}

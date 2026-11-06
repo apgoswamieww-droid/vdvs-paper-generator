@@ -1,22 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import type { ColumnDef } from "@tanstack/react-table";
 import { getStudentResults } from "@/app/(dashboard)/dashboard/student/actions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import { Trophy, CheckCircle, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+
+interface StudentResultRow {
+  id: string;
+  assignmentTitle: string;
+  score: number | null;
+  totalMarks: number;
+  mcqScore: number;
+  subjectiveScore: number;
+  gradedAt: string | null;
+  submittedAt: string | null;
+}
 
 export function ResultsContent() {
   const searchParams = useSearchParams();
@@ -24,14 +31,96 @@ export function ResultsContent() {
   const instantTotal = searchParams.get("total");
   const wasAuto = searchParams.get("auto") === "true";
 
-  const [results, setResults] = useState<any[]>([]);
+  const [results, setResults] = useState<StudentResultRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     getStudentResults()
-      .then(setResults)
+      .then((data) => setResults(data as StudentResultRow[]))
       .finally(() => setLoading(false));
   }, []);
+
+  const columns = useMemo<ColumnDef<StudentResultRow>[]>(() => [
+    {
+      accessorKey: "assignmentTitle",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Exam" />,
+      cell: ({ row }) => (
+        <span className="font-[Nunito] font-medium text-foreground">
+          {row.original.assignmentTitle}
+        </span>
+      ),
+    },
+    {
+      accessorKey: "score",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Score" />,
+      cell: ({ row }) => {
+        const r = row.original;
+        return (
+          <div>
+            <span className="font-[Rasa] text-lg font-bold text-secondary">
+              {r.score ?? "—"}
+            </span>
+            <span className="font-[Nunito] text-xs text-muted-foreground">/{r.totalMarks}</span>
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "mcqScore",
+      header: ({ column }) => (
+        <div className="text-center">
+          <DataTableColumnHeader column={column} title="MCQ" />
+        </div>
+      ),
+      cell: ({ row }) => (
+        <div className="text-center tabular-nums text-muted-foreground font-[Nunito]">
+          {row.original.mcqScore}
+        </div>
+      ),
+    },
+    {
+      accessorKey: "subjectiveScore",
+      header: ({ column }) => (
+        <div className="text-center">
+          <DataTableColumnHeader column={column} title="Subjective" />
+        </div>
+      ),
+      cell: ({ row }) => (
+        <div className="text-center tabular-nums text-muted-foreground font-[Nunito]">
+          {row.original.subjectiveScore}
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorFn: (row) => (row.gradedAt ? "Graded" : "Pending"),
+      cell: ({ row }) => {
+        const isGraded = !!row.original.gradedAt;
+        return (
+          <Badge
+            variant="outline"
+            className={
+              isGraded
+                ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/20"
+                : "bg-amber-500/15 text-amber-400 border-amber-500/20"
+            }
+          >
+            {isGraded ? "Graded" : "Pending"}
+          </Badge>
+        );
+      },
+    },
+    {
+      accessorKey: "submittedAt",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Date" />,
+      cell: ({ row }) => (
+        <span className="font-[Nunito] text-xs text-muted-foreground">
+          {row.original.submittedAt ? new Date(row.original.submittedAt).toLocaleDateString() : "—"}
+        </span>
+      ),
+    },
+  ], []);
 
   return (
     <div className="space-y-6">
@@ -64,65 +153,27 @@ export function ResultsContent() {
         </Card>
       )}
 
-      {loading ? (
-        <Skeleton className="h-48 w-full" />
-      ) : results.length === 0 ? (
-        <Card className="border-border/50">
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <CheckCircle className="h-12 w-12 text-muted-foreground" />
-            <p className="font-[Nunito] mt-4 text-sm text-muted-foreground">
-              No results yet. Take an exam to see your scores here.
+      {/* shadcn DataTable Component */}
+      <DataTable
+        columns={columns}
+        data={results}
+        searchKey="assignmentTitle"
+        searchPlaceholder="Search results by exam name…"
+        pageSizeOptions={[10, 25, 50]}
+        initialPageSize={10}
+        loading={loading}
+        exportFilename="student_results.csv"
+        emptyMessage={
+          <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+            <CheckCircle className="h-8 w-8 opacity-40 mb-2" />
+            <span className="font-semibold text-foreground">No results yet</span>
+            <p className="text-xs text-muted-foreground mt-1">
+              Take an exam to see your scores here.
             </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card className="border-border/50">
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="font-[Nunito]">Exam</TableHead>
-                  <TableHead className="font-[Nunito]">Score</TableHead>
-                  <TableHead className="font-[Nunito]">MCQ</TableHead>
-                  <TableHead className="font-[Nunito]">Subjective</TableHead>
-                  <TableHead className="font-[Nunito]">Status</TableHead>
-                  <TableHead className="font-[Nunito]">Date</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {results.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell className="font-[Nunito] font-medium">{r.assignmentTitle}</TableCell>
-                    <TableCell>
-                      <span className="font-[Rasa] text-lg font-bold text-secondary">
-                        {r.score ?? "—"}
-                      </span>
-                      <span className="font-[Nunito] text-xs text-muted-foreground">/{r.totalMarks}</span>
-                    </TableCell>
-                    <TableCell className="font-[Nunito] text-muted-foreground">{r.mcqScore}</TableCell>
-                    <TableCell className="font-[Nunito] text-muted-foreground">{r.subjectiveScore}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={
-                          r.gradedAt
-                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/20"
-                            : "bg-amber-500/15 text-amber-400 border-amber-500/20"
-                        }
-                      >
-                        {r.gradedAt ? "Graded" : "Pending"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-[Nunito] text-xs text-muted-foreground">
-                      {r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : "—"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        }
+      />
     </div>
   );
 }
+

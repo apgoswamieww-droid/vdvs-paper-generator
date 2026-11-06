@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import type { ColumnDef, ColumnFiltersState } from "@tanstack/react-table";
 import {
   CreditCard,
   Check,
@@ -22,13 +23,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import {
   Dialog,
   DialogContent,
@@ -67,8 +64,8 @@ export function PlansTab({ schools }: PlansTabProps) {
   const [isPending, startTransition] = useTransition();
 
   // Search & Filter
-  const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<string>("ALL");
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
   // Customization Dialog State
   const [selectedSchool, setSelectedSchool] = useState<SchoolRow | null>(null);
@@ -96,15 +93,6 @@ export function PlansTab({ schools }: PlansTabProps) {
     { FREE: 0, STARTER: 0, PRO: 0, ENTERPRISE: 0 }
   );
 
-  const filteredSchools = schools.filter((s) => {
-    const matchesTier = tierFilter === "ALL" || s.planTier === tierFilter;
-    const matchesSearch =
-      !search ||
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.slug.toLowerCase().includes(search.toLowerCase());
-    return matchesTier && matchesSearch;
-  });
-
   const handleOpenCustomizer = (school: SchoolRow) => {
     setSelectedSchool(school);
     setPlanTier(school.planTier);
@@ -127,6 +115,137 @@ export function PlansTab({ schools }: PlansTabProps) {
     setBillingCycle(existingConfig.billingCycle || "MONTHLY");
     setCustomNotes(existingConfig.customNotes || "");
   };
+
+  const columns = useMemo<ColumnDef<SchoolRow>[]>(() => [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="School Tenant" />,
+      cell: ({ row }) => (
+        <div className="flex flex-col">
+          <span className="font-semibold text-sm text-foreground">{row.original.name}</span>
+          <span className="text-xs text-muted-foreground font-mono">/{row.original.slug}</span>
+        </div>
+      ),
+      filterFn: (row, id, filterValue) => {
+        const q = String(filterValue || "").toLowerCase().trim();
+        if (!q) return true;
+        const name = row.original.name.toLowerCase();
+        const slug = row.original.slug.toLowerCase();
+        return name.includes(q) || slug.includes(q);
+      },
+    },
+    {
+      accessorKey: "planTier",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Assigned Tier" />,
+      cell: ({ row }) => {
+        const tier = row.original.planTier;
+        return (
+          <span
+            className={`inline-flex items-center text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+              tier === "FREE"
+                ? "bg-muted text-muted-foreground border-border"
+                : tier === "STARTER"
+                ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20"
+                : tier === "PRO"
+                ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20"
+                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
+            }`}
+          >
+            {tier}
+          </span>
+        );
+      },
+      filterFn: (row, id, filterValue) => {
+        if (!filterValue || filterValue === "ALL") return true;
+        return row.getValue(id) === filterValue;
+      },
+    },
+    {
+      id: "teachers",
+      header: "Teachers Quota",
+      cell: ({ row }) => {
+        const school = row.original;
+        const effective = getEffectiveSchoolPlan(school.planTier, school.planConfig);
+        return (
+          <div className="text-xs">
+            <span className="font-medium text-foreground">{school.teachers}</span>
+            <span className="text-muted-foreground">
+              {" "}
+              / {effective.limits.maxTeachers === -1 ? "∞" : effective.limits.maxTeachers}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      id: "students",
+      header: "Students Quota",
+      cell: ({ row }) => {
+        const school = row.original;
+        const effective = getEffectiveSchoolPlan(school.planTier, school.planConfig);
+        return (
+          <div className="text-xs">
+            <span className="font-medium text-foreground">{school.students}</span>
+            <span className="text-muted-foreground">
+              {" "}
+              / {effective.limits.maxStudents === -1 ? "∞" : effective.limits.maxStudents}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      id: "overrides",
+      header: "Custom Overrides",
+      cell: ({ row }) => {
+        const school = row.original;
+        const hasOverrides =
+          Boolean(school.planConfig?.customLimits && Object.keys(school.planConfig.customLimits).length > 0) ||
+          Boolean(school.planConfig?.moduleOverrides && Object.keys(school.planConfig.moduleOverrides).length > 0);
+        return hasOverrides ? (
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+            <Sparkles className="w-3 h-3" />
+            Customized
+          </span>
+        ) : (
+          <span className="text-[11px] text-muted-foreground">Default</span>
+        );
+      },
+    },
+    {
+      accessorKey: "isActive",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+      cell: ({ row }) => (
+        <div className="flex items-center">
+          <span
+            className={`inline-block w-2 h-2 rounded-full mr-2 ${
+              row.original.isActive ? "bg-emerald-500" : "bg-red-500"
+            }`}
+          />
+          <span className="text-xs text-muted-foreground">
+            {row.original.isActive ? "Active" : "Suspended"}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: () => <div className="text-right">Action</div>,
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 text-xs font-[Nunito]"
+            onClick={() => handleOpenCustomizer(row.original)}
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            Configure Access
+          </Button>
+        </div>
+      ),
+    },
+  ], []);
 
   const handleTierChange = (newTier: PlanTier) => {
     setPlanTier(newTier);
@@ -311,154 +430,62 @@ export function PlansTab({ schools }: PlansTabProps) {
       </div>
 
       {/* School Customization Table */}
-      <Card className="border-border/60">
-        <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4">
-          <div>
-            <CardTitle className="text-xl font-bold font-[Rasa] flex items-center gap-2">
-              <Sliders className="w-5 h-5 text-primary" />
-              School-Wise Plan & Module Access Overrides
-            </CardTitle>
-            <CardDescription className="font-[Nunito] text-xs">
-              Configure custom limits, unlock enterprise modules, or grant tailored packages for individual institutions.
-            </CardDescription>
-          </div>
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-xl font-bold font-[Rasa] flex items-center gap-2">
+            <Sliders className="w-5 h-5 text-primary" />
+            School-Wise Plan & Module Access Overrides
+          </h2>
+          <p className="font-[Nunito] text-xs text-muted-foreground mt-0.5">
+            Configure custom limits, unlock enterprise modules, or grant tailored packages for individual institutions.
+          </p>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-48 sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search school name or slug..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-8 h-9 text-xs"
-              />
+        <DataTable
+          columns={columns}
+          data={schools}
+          searchKey="name"
+          searchPlaceholder="Search school name or slug..."
+          columnFilters={columnFilters}
+          onColumnFiltersChange={setColumnFilters}
+          pageSizeOptions={[10, 25, 50]}
+          initialPageSize={10}
+          exportFilename="school_plans_directory.csv"
+          toolbarChildren={
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground font-medium hidden sm:inline">Tier:</span>
+              <select
+                value={tierFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setTierFilter(val);
+                  setColumnFilters((prev) => {
+                    const rest = prev.filter((f) => f.id !== "planTier");
+                    if (val === "ALL") return rest;
+                    return [...rest, { id: "planTier", value: val }];
+                  });
+                }}
+                className="h-8 rounded-md border border-input bg-background/80 px-2 text-xs font-semibold focus:outline-hidden"
+              >
+                <option value="ALL">All Tiers</option>
+                <option value="FREE">Free</option>
+                <option value="STARTER">Starter</option>
+                <option value="PRO">Pro</option>
+                <option value="ENTERPRISE">Enterprise</option>
+              </select>
             </div>
-            <Select value={tierFilter} onValueChange={(val) => setTierFilter(val || "ALL")}>
-              <SelectTrigger className="w-[140px] h-9 text-xs">
-                <SelectValue placeholder="All Tiers" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Tiers</SelectItem>
-                <SelectItem value="FREE">Free</SelectItem>
-                <SelectItem value="STARTER">Starter</SelectItem>
-                <SelectItem value="PRO">Pro</SelectItem>
-                <SelectItem value="ENTERPRISE">Enterprise</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/30">
-                  <TableHead className="font-[Nunito] font-semibold text-xs">School Tenant</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">Assigned Tier</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">Teachers Quota</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">Students Quota</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">Custom Overrides</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs">Status</TableHead>
-                  <TableHead className="font-[Nunito] font-semibold text-xs text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredSchools.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground text-sm">
-                      No schools match the selected filter.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredSchools.map((school) => {
-                    const effective = getEffectiveSchoolPlan(school.planTier, school.planConfig);
-                    const hasOverrides =
-                      Boolean(school.planConfig?.customLimits && Object.keys(school.planConfig.customLimits).length > 0) ||
-                      Boolean(school.planConfig?.moduleOverrides && Object.keys(school.planConfig.moduleOverrides).length > 0);
-
-                    return (
-                      <TableRow key={school.id} className="hover:bg-muted/30">
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="font-semibold text-sm text-foreground">{school.name}</span>
-                            <span className="text-xs text-muted-foreground font-mono">/{school.slug}</span>
-                          </div>
-                        </TableCell>
-
-                        <TableCell>
-                          <span
-                            className={`inline-flex items-center text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
-                              school.planTier === "FREE"
-                                ? "bg-muted text-muted-foreground border-border"
-                                : school.planTier === "STARTER"
-                                ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20"
-                                : school.planTier === "PRO"
-                                ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20"
-                                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
-                            }`}
-                          >
-                            {school.planTier}
-                          </span>
-                        </TableCell>
-
-                        <TableCell className="text-xs">
-                          <span className="font-medium text-foreground">{school.teachers}</span>
-                          <span className="text-muted-foreground">
-                            {" "}
-                            / {effective.limits.maxTeachers === -1 ? "∞" : effective.limits.maxTeachers}
-                          </span>
-                        </TableCell>
-
-                        <TableCell className="text-xs">
-                          <span className="font-medium text-foreground">{school.students}</span>
-                          <span className="text-muted-foreground">
-                            {" "}
-                            / {effective.limits.maxStudents === -1 ? "∞" : effective.limits.maxStudents}
-                          </span>
-                        </TableCell>
-
-                        <TableCell>
-                          {hasOverrides ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                              <Sparkles className="w-3 h-3" />
-                              Customized
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-muted-foreground">Default</span>
-                          )}
-                        </TableCell>
-
-                        <TableCell>
-                          <span
-                            className={`inline-block w-2 h-2 rounded-full mr-2 ${
-                              school.isActive ? "bg-emerald-500" : "bg-red-500"
-                            }`}
-                          />
-                          <span className="text-xs text-muted-foreground">
-                            {school.isActive ? "Active" : "Suspended"}
-                          </span>
-                        </TableCell>
-
-                        <TableCell className="text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 gap-1.5 text-xs font-[Nunito]"
-                            onClick={() => handleOpenCustomizer(school)}
-                          >
-                            <Sliders className="w-3.5 h-3.5" />
-                            Configure Access
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+          }
+          emptyMessage={
+            <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+              <Sliders className="h-8 w-8 opacity-40 mb-2" />
+              <span className="font-semibold text-foreground">No schools match the selected filter</span>
+              <p className="text-xs text-muted-foreground mt-1">
+                Try clearing your search or switching the tier filter.
+              </p>
+            </div>
+          }
+        />
+      </div>
 
       {/* Plan & Module Customizer Modal */}
       {selectedSchool && (

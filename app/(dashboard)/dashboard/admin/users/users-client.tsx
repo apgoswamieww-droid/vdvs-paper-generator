@@ -1,20 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import type { ColumnDef, ColumnFiltersState } from "@tanstack/react-table";
 import { useConfirm } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  DataTableColumnHeader,
+} from "@/components/ui/data-table";
 import {
   Dialog,
   DialogContent,
@@ -38,7 +35,6 @@ import {
   KeyRound,
   Trash2,
   Plus,
-  Search,
   ShieldAlert,
   Copy,
   Check,
@@ -176,8 +172,7 @@ export function UsersClient({
   const router = useRouter();
   const { confirm, confirmElement, confirmReset } = useConfirm();
 
-  const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<"ALL" | "TEACHER" | "STUDENT">("ALL");
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
   // Add dialog
   const [addOpen, setAddOpen] = useState(false);
@@ -199,18 +194,6 @@ export function UsersClient({
   const [resetting, setResetting] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return users.filter((u) => {
-      if (tab !== "ALL" && u.role !== tab) return false;
-      if (!q) return true;
-      return (
-        (u.name ?? "").toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q)
-      );
-    });
-  }, [users, query, tab]);
-
   function initials(name: string | null) {
     const parts = (name ?? "?").trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) return "?";
@@ -221,6 +204,155 @@ export function UsersClient({
   function resetForm() {
     setForm(EMPTY_FORM);
   }
+
+  // Synchronize role tab with column filters
+  const currentRoleFilter = columnFilters.find((f) => f.id === "role")?.value;
+  const activeTab: "ALL" | "TEACHER" | "STUDENT" =
+    currentRoleFilter === "TEACHER"
+      ? "TEACHER"
+      : currentRoleFilter === "STUDENT"
+        ? "STUDENT"
+        : "ALL";
+
+  function handleTabSelect(newTab: "ALL" | "TEACHER" | "STUDENT") {
+    setColumnFilters((prev) => {
+      const rest = prev.filter((f) => f.id !== "role");
+      if (newTab === "ALL") return rest;
+      return [...rest, { id: "role", value: newTab }];
+    });
+  }
+
+  const columns = useMemo<ColumnDef<AdminUserRow>[]>(() => [
+    {
+      accessorKey: "name",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
+      cell: ({ row }) => {
+        const u = row.original;
+        return (
+          <div className="flex items-center gap-3">
+            <Avatar className="h-8 w-8">
+              <AvatarFallback className="bg-primary/20 text-[10px] font-bold">
+                {initials(u.name)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="font-[Nunito] text-sm font-medium">{u.name ?? "—"}</span>
+          </div>
+        );
+      },
+      filterFn: (row, id, filterValue) => {
+        const q = String(filterValue || "").toLowerCase().trim();
+        if (!q) return true;
+        const name = String(row.original.name ?? "").toLowerCase();
+        const email = String(row.original.email ?? "").toLowerCase();
+        return name.includes(q) || email.includes(q);
+      },
+    },
+    {
+      accessorKey: "email",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Email" />,
+      cell: ({ row }) => <span className="text-sm text-muted-foreground">{row.original.email}</span>,
+    },
+    {
+      accessorKey: "role",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Role" />,
+      cell: ({ row }) => {
+        const u = row.original;
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <RolePill role={u.role} />
+            {u.schoolRoleName && (
+              <Badge variant="outline" className="text-[10px] font-normal border-primary/30 text-primary bg-primary/5">
+                {u.schoolRoleName}
+              </Badge>
+            )}
+          </div>
+        );
+      },
+      filterFn: (row, id, filterValue) => {
+        if (!filterValue || (Array.isArray(filterValue) && filterValue.length === 0)) return true;
+        if (Array.isArray(filterValue)) return filterValue.includes(row.getValue(id));
+        return row.getValue(id) === filterValue;
+      },
+    },
+    {
+      id: "classOrSubjects",
+      header: "Class / Subject",
+      accessorFn: (row) =>
+        row.role === "STUDENT"
+          ? (row.className ?? "")
+          : (row.subjectNames.join(", ") ?? ""),
+      cell: ({ row }) => {
+        const u = row.original;
+        return (
+          <span className="text-sm text-muted-foreground">
+            {u.role === "STUDENT"
+              ? (u.className ?? "—")
+              : u.subjectNames.length > 0
+                ? u.subjectNames.join(", ")
+                : "—"}
+          </span>
+        );
+      },
+    },
+    {
+      accessorKey: "isActive",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+      cell: ({ row }) => {
+        const active = row.original.isActive;
+        return active ? (
+          <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold bg-emerald-500/10 text-emerald-400 ring-1 ring-inset ring-emerald-500/30">
+            Active
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold bg-rose-500/10 text-rose-400 ring-1 ring-inset ring-rose-500/30">
+            Inactive
+          </span>
+        );
+      },
+      filterFn: (row, id, filterValue) => {
+        if (!filterValue || (Array.isArray(filterValue) && filterValue.length === 0)) return true;
+        const str = String(row.original.isActive);
+        if (Array.isArray(filterValue)) return filterValue.includes(str);
+        return str === filterValue;
+      },
+    },
+    {
+      id: "actions",
+      header: () => <div className="text-right">Actions</div>,
+      cell: ({ row }) => {
+        const u = row.original;
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title="Edit"
+              onClick={() => openEdit(u)}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title="Reset password"
+              onClick={() => openReset(u)}
+            >
+              <KeyRound className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title="Delete"
+              className="text-red-400 hover:text-red-300"
+              onClick={() => void handleDelete(u)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        );
+      },
+    },
+  ], [classes]);
 
   async function handleCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -331,7 +463,7 @@ export function UsersClient({
     }
   }
 
-  const tabs: Array<{ key: typeof tab; label: string }> = [
+  const tabs: Array<{ key: "ALL" | "TEACHER" | "STUDENT"; label: string }> = [
     { key: "ALL", label: `All (${users.length})` },
     { key: "TEACHER", label: `Teachers (${users.filter((u) => u.role === "TEACHER").length})` },
     { key: "STUDENT", label: `Students (${users.filter((u) => u.role === "STUDENT").length})` },
@@ -372,130 +504,46 @@ export function UsersClient({
         </div>
       )}
 
-      {/* Toolbar */}
-      <Card className="border-border/50">
-        <CardHeader className="pb-3">
-          <CardTitle className="font-[Rasa] text-lg font-semibold">All Users</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0 space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name or email…"
-                className="pl-9"
-              />
-            </div>
-            <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
-              {tabs.map((t) => (
-                <button
-                  key={t.key}
-                  onClick={() => setTab(t.key)}
-                  className={`rounded-md px-3 py-1.5 font-[Nunito] text-xs font-medium transition-colors ${
-                    tab === t.key
-                      ? "bg-secondary text-primary shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+      {/* shadcn DataTable Component */}
+      <DataTable
+        columns={columns}
+        data={users}
+        searchKey="name"
+        searchPlaceholder="Search by name or email…"
+        columnFilters={columnFilters}
+        onColumnFiltersChange={setColumnFilters}
+        pageSizeOptions={[10, 25, 50, 100]}
+        initialPageSize={10}
+        exportFilename="school_users.csv"
+        toolbarChildren={
+          <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => handleTabSelect(t.key)}
+                className={`rounded-md px-3 py-1 font-[Nunito] text-xs font-medium transition-colors cursor-pointer ${
+                  activeTab === t.key
+                    ? "bg-secondary text-primary shadow-xs font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
-
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Class / Section</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-28 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                      <Users className="mx-auto mb-2 h-6 w-6 opacity-40" />
-                      {users.length === 0
-                        ? "No users yet — click “Add User” to create your first teacher or student."
-                        : "No users match the current search and filter."}
-                    </TableCell>
-                  </TableRow>
-                )}
-                {filtered.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="bg-primary/20 text-[10px] font-bold">
-                            {initials(u.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="font-[Nunito] text-sm font-medium">{u.name ?? "—"}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{u.email}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <RolePill role={u.role} />
-                        {u.schoolRoleName && (
-                          <Badge variant="outline" className="text-[10px] font-normal border-primary/30 text-primary bg-primary/5">
-                            {u.schoolRoleName}
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {u.role === "STUDENT"
-                        ? (u.className ?? "—")
-                        : u.subjectNames.length > 0
-                          ? u.subjectNames.join(", ")
-                          : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {u.isActive ? (
-                        <span className="text-xs font-medium text-emerald-400">Active</span>
-                      ) : (
-                        <span className="text-xs font-medium text-red-400">Inactive</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          title="Edit"
-                          onClick={() => openEdit(u)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon-sm" title="Reset password" onClick={() => openReset(u)}>
-                          <KeyRound className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          title="Delete"
-                          className="text-red-400 hover:text-red-300"
-                          onClick={() => void handleDelete(u)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+        }
+        emptyMessage={
+          <div className="flex flex-col items-center justify-center space-y-2 py-8 text-center text-muted-foreground">
+            <Users className="h-8 w-8 opacity-40" />
+            <span className="font-semibold text-foreground">
+              {users.length === 0
+                ? "No users yet — click “Add User” to create your first teacher or student."
+                : "No users match the current search and filter."}
+            </span>
           </div>
-        </CardContent>
-      </Card>
+        }
+      />
 
       {/* ── Bulk import students dialog ── */}
       <ImportStudentsDialog
