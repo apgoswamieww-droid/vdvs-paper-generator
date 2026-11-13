@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["tesseract.js"],
+  serverExternalPackages: ["tesseract.js", "@prisma/client"],
   outputFileTracingIncludes: {
     // Tesseract language data is read with runtime-built paths, so NFT cannot
     // trace it on its own. Ship it inside the OCR function to avoid a CDN

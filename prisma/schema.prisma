@@ -249,11 +249,121 @@ model User {
   schoolRoleId  String?
   schoolRole    SchoolRole? @relation(fields: [schoolRoleId], references: [id], onDelete: SetNull)
 
+  // Profiles
+  studentProfile StudentProfile?
+  teacherProfile TeacherProfile?
+
   @@index([schoolId])
   @@index([classLevelId])
   @@index([schoolId, role])
   @@index([schoolRoleId])
   @@map("users")
+}
+
+// ============================================================
+//  STUDENT PROFILE (Student Management System / SMS)
+// ============================================================
+
+model StudentProfile {
+  id                 String    @id @default(cuid())
+  userId             String    @unique
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Academic / Identity
+  admissionNumber    String?   // GR No / Admission No / Registration No
+  rollNumber         String?   // Class Roll No
+  section            String?   // e.g. "A", "B", "C"
+  stream             String?   // e.g. "Science", "Commerce", "Arts", "General"
+  medium             Medium?   // ENGLISH, GUJARATI, HINDI
+  academicYear       String?   // e.g. "2026-2027"
+  admissionDate      DateTime?
+
+  // Personal Information
+  firstName          String?
+  middleName         String?
+  lastName           String?
+  gender             String?   // MALE, FEMALE, OTHER
+  dateOfBirth        DateTime?
+  bloodGroup         String?   // A+, B+, O+, AB+, A-, B-, O-, AB-
+  category           String?   // General, OBC, SC, ST, EWS, SEBC
+  religion           String?
+  caste              String?
+  motherTongue       String?   // Gujarati, Hindi, English, etc.
+  nationalId         String?   // Aadhaar / National ID No
+
+  // Contact Details
+  phoneNumber        String?
+  alternatePhone     String?
+  address            String?
+  city               String?
+  state              String?
+  pincode            String?
+
+  // Parent / Guardian Details
+  fatherName         String?
+  fatherPhone        String?
+  fatherOccupation   String?
+  fatherEmail        String?
+  motherName         String?
+  motherPhone        String?
+  motherOccupation   String?
+  motherEmail        String?
+  guardianName       String?
+  guardianPhone      String?
+  guardianRelation   String?
+  guardianOccupation String?
+  emergencyContact   String?
+  emergencyPhone     String?
+  emergencyRelation  String?
+
+  // Health / Medical
+  medicalNotes       String?   @db.Text
+  allergies          String?
+
+  // Previous School
+  previousSchool     String?
+  previousClass      String?
+  transferCertNo     String?
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([admissionNumber])
+  @@index([rollNumber])
+  @@map("student_profiles")
+}
+
+// ============================================================
+//  TEACHER PROFILE
+// ============================================================
+
+model TeacherProfile {
+  id                 String    @id @default(cuid())
+  userId             String    @unique
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  employeeCode       String?   // Staff ID
+  designation        String?   // e.g. "Senior PGT Teacher"
+  qualification      String?   // e.g. "M.Sc., B.Ed."
+  gender             String?   // MALE, FEMALE, OTHER
+  dateOfBirth        DateTime?
+  joiningDate        DateTime?
+  phoneNumber        String?
+  alternatePhone     String?
+  address            String?
+  city               String?
+  state              String?
+  pincode            String?
+  experienceYears    Int?      @default(0)
+  emergencyContact   String?
+  emergencyPhone     String?
+  bio                String?   @db.Text
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([employeeCode])
+  @@map("teacher_profiles")
 }
 
 // ============================================================

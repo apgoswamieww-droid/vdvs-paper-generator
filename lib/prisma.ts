@@ -35,6 +35,14 @@ const prismaClientSingleton = () => {
   });
 };
 
+// In development, discard any stale cached client that predates schema updates
+if (globalThis.prisma && !(globalThis.prisma as unknown as { studentProfile?: unknown }).studentProfile) {
+  try {
+    void globalThis.prisma.$disconnect();
+  } catch {}
+  globalThis.prisma = undefined;
+}
+
 const prisma = globalThis.prisma ?? prismaClientSingleton();
 
 if (process.env.NODE_ENV !== "production") {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import type { ColumnDef, ColumnFiltersState } from "@tanstack/react-table";
@@ -40,11 +41,40 @@ import {
   Check,
   Users,
   Upload,
+  GraduationCap,
+  Briefcase,
+  ArrowRight,
 } from "lucide-react";
 import { formatDateISO } from "@/lib/utils";
 import { createUser, deleteUser, resetUserPassword, updateUser } from "./actions";
 import { ImportStudentsDialog } from "./import-students-dialog";
-import type { AdminUserRow, SubjectOption, SchoolRoleOption } from "./page";
+import type { UserRole } from "@/types";
+
+export type AdminUserRow = {
+  id: string;
+  name: string | null;
+  email: string;
+  role: UserRole;
+  schoolRoleId: string | null;
+  schoolRoleName: string | null;
+  className: string | null;
+  isActive: boolean;
+  subjectIds: string[];
+  subjectNames: string[];
+};
+
+export type SubjectOption = {
+  id: string;
+  name: string;
+  className: string;
+};
+
+export type SchoolRoleOption = {
+  id: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+};
 
 type ClassOption = { id: string; name: string };
 
@@ -503,6 +533,61 @@ export function UsersClient({
           Audit mode — view-only scoping into <strong className="font-semibold">{schoolName}</strong>.
         </div>
       )}
+
+      {/* Role-Specific Dedicated Management Modules */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card className="hover:border-primary/50 transition-colors bg-card/60">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-lg bg-sky-500/10 text-sky-500">
+                <GraduationCap className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-base font-semibold">Students Directory & SMS</CardTitle>
+                <p className="text-xs text-muted-foreground">{users.filter((u) => u.role === "STUDENT").length} Students Enrolled</p>
+              </div>
+            </div>
+            <Link
+              href="/dashboard/admin/students"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              Manage Students
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <p className="text-xs text-muted-foreground">
+              Full student profiles, GR/roll numbers, parent & emergency contacts, medical records, and detailed page-based registration.
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="hover:border-primary/50 transition-colors bg-card/60">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-lg bg-violet-500/10 text-violet-500">
+                <Briefcase className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-base font-semibold">Faculty & Teachers Directory</CardTitle>
+                <p className="text-xs text-muted-foreground">{users.filter((u) => u.role === "TEACHER").length} Teachers Registered</p>
+              </div>
+            </div>
+            <Link
+              href="/dashboard/admin/teachers"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              Manage Teachers
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <p className="text-xs text-muted-foreground">
+              Staff IDs, designations, qualifications, teaching experience, subject assignments, and teacher profile pages.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* shadcn DataTable Component */}
       <DataTable

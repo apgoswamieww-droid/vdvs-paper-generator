@@ -25,18 +25,33 @@ import {
   Sparkles,
   Smartphone,
   ShieldCheck,
+  Briefcase,
+  ChevronDown,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
-const NAV_ITEMS = [
+export type NavSubItem = {
+  label: string;
+  href: string;
+  icon?: LucideIcon;
+};
+
+export type NavItem = {
+  label: string;
+  href?: string;
+  icon: LucideIcon;
+  children?: ReadonlyArray<NavSubItem>;
+};
+
+const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Papers", href: "/dashboard/papers", icon: FileText },
   { label: "Question Bank", href: "/dashboard/questions", icon: HelpCircle },
   { label: "Curriculum", href: "/dashboard/taxonomy", icon: FolderTree },
 ] as const;
 
-const TEACHER_ITEMS = [
+const TEACHER_ITEMS: ReadonlyArray<NavItem> = [
   { label: "Dashboard", href: "/dashboard/teacher", icon: LayoutDashboard },
   { label: "Papers", href: "/dashboard/papers", icon: FileText },
   { label: "Question Bank", href: "/dashboard/questions", icon: HelpCircle },
@@ -47,17 +62,24 @@ const TEACHER_ITEMS = [
   { label: "Review Questions", href: "/dashboard/teacher/questions/review", icon: ClipboardCheck },
 ] as const;
 
-const STUDENT_ITEMS = [
+const STUDENT_ITEMS: ReadonlyArray<NavItem> = [
   { label: "Dashboard", href: "/dashboard/student", icon: LayoutDashboard },
   { label: "My Exams", href: "/dashboard/student/exams", icon: ClipboardList },
   { label: "My Results", href: "/dashboard/student/results", icon: Award },
 ] as const;
 
-const SCHOOL_ADMIN_ITEMS = [
+const SCHOOL_ADMIN_ITEMS: ReadonlyArray<NavItem> = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Users & Staff", href: "/dashboard/admin/users", icon: Users },
+  {
+    label: "Users",
+    icon: Users,
+    children: [
+      { label: "Students", href: "/dashboard/admin/students", icon: GraduationCap },
+      { label: "Teachers & Staff", href: "/dashboard/admin/teachers", icon: Briefcase },
+    ],
+  },
   { label: "Roles & Permissions", href: "/dashboard/admin/roles", icon: ShieldCheck },
-  { label: "Classes & Sections", href: "/dashboard/admin/classes", icon: GraduationCap },
+  { label: "Classes & Sections", href: "/dashboard/admin/classes", icon: Building2 },
   // AI Generator option hidden as requested:
   // { label: "AI Generator", href: "/dashboard/admin/ai-generator", icon: Sparkles },
   { label: "Review Questions", href: "/dashboard/teacher/questions/review", icon: ClipboardCheck },
@@ -66,13 +88,13 @@ const SCHOOL_ADMIN_ITEMS = [
   { label: "Curriculum", href: "/dashboard/taxonomy", icon: FolderTree },
 ] as const;
 
-const SUPER_ADMIN_ITEMS = [
+const SUPER_ADMIN_ITEMS: ReadonlyArray<NavItem> = [
   { label: "Platform", href: "/dashboard/super-admin", icon: Building2 },
   { label: "App Config", href: "/dashboard/super-admin/app-config", icon: Smartphone },
 ] as const;
 
 // Personal account settings — reachable by every signed-in role (see middleware.ts).
-const BOTTOM_NAV_ITEMS = [
+const BOTTOM_NAV_ITEMS: ReadonlyArray<NavItem> = [
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ] as const;
 
@@ -112,8 +134,8 @@ function SidebarContent({
   const pathname = usePathname();
   const { data: session } = useSession();
   const role = (session?.user as { role?: string } | undefined)?.role;
-  let navItems: ReadonlyArray<{ label: string; href: string; icon: LucideIcon }> = NAV_ITEMS;
-  let bottomNavItems: ReadonlyArray<{ label: string; href: string; icon: LucideIcon }> =
+  let navItems: ReadonlyArray<NavItem> = NAV_ITEMS;
+  let bottomNavItems: ReadonlyArray<NavItem> =
     BOTTOM_NAV_ITEMS;
   if (role === "SUPER_ADMIN") {
     navItems = SUPER_ADMIN_ITEMS;
@@ -126,10 +148,13 @@ function SidebarContent({
     navItems = STUDENT_ITEMS;
   }
 
-  function isActive(href: string) {
+  function isActive(href?: string) {
+    if (!href) return false;
     if (EXACT_MATCH_HREFS.has(href)) return pathname === href;
     return pathname.startsWith(href);
   }
+
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
 
   return (
     <div className="flex h-full flex-col">
@@ -161,11 +186,116 @@ function SidebarContent({
       {/* Navigation */}
       <nav className="flex-1 space-y-1 px-3 py-4">
         {navItems.map((item) => {
-          const active = isActive(item.href);
+          const hasChildren = Boolean(item.children && item.children.length > 0);
+          const isChildActive = Boolean(item.children?.some((c) => isActive(c.href)));
+          const active = item.href ? isActive(item.href) : isChildActive;
+          const isOpen = openMenus[item.label] ?? isChildActive;
+
+          if (hasChildren && item.children) {
+            if (collapsed) {
+              const firstHref = item.children[0]?.href ?? "/dashboard";
+              return (
+                <Link
+                  key={item.label}
+                  href={firstHref}
+                  onClick={onNavClick}
+                  className={cn(
+                    "group flex items-center justify-center rounded-lg px-0 py-2 font-[Nunito] text-sm font-medium transition-all duration-150",
+                    isChildActive
+                      ? "bg-sidebar-accent text-sidebar-primary"
+                      : "text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                  )}
+                  title={item.label}
+                >
+                  <item.icon
+                    className={cn(
+                      "h-4.5 w-4.5 shrink-0 transition-colors",
+                      isChildActive
+                        ? "text-sidebar-primary"
+                        : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground"
+                    )}
+                  />
+                </Link>
+              );
+            }
+
+            return (
+              <div key={item.label} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenMenus((prev) => ({
+                      ...prev,
+                      [item.label]: !isOpen,
+                    }))
+                  }
+                  className={cn(
+                    "group flex w-full items-center justify-between rounded-lg px-3 py-2 font-[Nunito] text-sm font-medium transition-all duration-150 cursor-pointer select-none",
+                    isChildActive
+                      ? "bg-sidebar-accent/50 text-sidebar-primary font-semibold"
+                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <item.icon
+                      className={cn(
+                        "h-4.5 w-4.5 shrink-0 transition-colors",
+                        isChildActive
+                          ? "text-sidebar-primary"
+                          : "text-sidebar-foreground/60 group-hover:text-sidebar-foreground"
+                      )}
+                    />
+                    <span>{item.label}</span>
+                  </div>
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 shrink-0 transition-transform duration-200 text-sidebar-foreground/50",
+                      isOpen ? "rotate-0" : "-rotate-90"
+                    )}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="ml-5 border-l border-sidebar-border/80 pl-2.5 my-1 space-y-1">
+                    {item.children.map((child) => {
+                      const childActive = isActive(child.href);
+                      const ChildIcon = child.icon;
+                      return (
+                        <Link
+                          key={child.href}
+                          href={child.href}
+                          onClick={onNavClick}
+                          className={cn(
+                            "group flex items-center gap-2.5 rounded-md px-2.5 py-1.5 font-[Nunito] text-xs font-medium transition-all duration-150",
+                            childActive
+                              ? "bg-sidebar-accent text-sidebar-primary font-semibold shadow-xs"
+                              : "text-sidebar-foreground/60 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground"
+                          )}
+                        >
+                          {ChildIcon && (
+                            <ChildIcon
+                              className={cn(
+                                "h-3.5 w-3.5 shrink-0 transition-colors",
+                                childActive
+                                  ? "text-sidebar-primary"
+                                  : "text-sidebar-foreground/50 group-hover:text-sidebar-foreground"
+                              )}
+                            />
+                          )}
+                          <span>{child.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
           return (
             <Link
-              key={item.href}
-              href={item.href}
+              key={item.href ?? item.label}
+              href={item.href ?? "#"}
               onClick={onNavClick}
               className={cn(
                 "group flex items-center gap-3 rounded-lg px-3 py-2 font-[Nunito] text-sm font-medium transition-all duration-150",
@@ -197,8 +327,8 @@ function SidebarContent({
           const active = isActive(item.href);
           return (
             <Link
-              key={item.href}
-              href={item.href}
+              key={item.href ?? item.label}
+              href={item.href ?? "#"}
               onClick={onNavClick}
               className={cn(
                 "group flex items-center gap-3 rounded-lg px-3 py-2 font-[Nunito] text-sm font-medium transition-all duration-150",
