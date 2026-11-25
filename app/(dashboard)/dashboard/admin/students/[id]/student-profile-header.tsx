@@ -27,6 +27,7 @@ import {
 import { useConfirm } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { deleteStudent, resetStudentPassword, toggleStudentStatus } from "../actions";
+import { DUMMY_STUDENT_PHOTO } from "@/components/students/passport-photo-uploader";
 
 export function StudentProfileHeader({
   student,
@@ -160,12 +161,13 @@ export function StudentProfileHeader({
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <Avatar className="h-16 w-16 border-2 border-primary/20">
-              {student.avatarUrl && <AvatarImage src={student.avatarUrl} alt={student.name ?? "Student"} />}
-              <AvatarFallback className="text-lg font-bold bg-primary/10 text-primary">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
+            <div className="relative w-16 h-[82px] aspect-[413/531] rounded-lg overflow-hidden border-2 border-primary/20 shadow-sm shrink-0 bg-muted/40 group">
+              <img
+                src={student.avatarUrl || DUMMY_STUDENT_PHOTO}
+                alt={student.name ?? "Student"}
+                className="w-full h-full object-cover object-center"
+              />
+            </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="text-2xl font-bold tracking-tight text-foreground">

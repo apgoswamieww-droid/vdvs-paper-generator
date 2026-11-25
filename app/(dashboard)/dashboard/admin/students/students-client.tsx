@@ -56,6 +56,7 @@ import { useConfirm } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { deleteStudent, resetStudentPassword, toggleStudentStatus } from "./actions";
 import { ImportStudentsDialog } from "../users/import-students-dialog";
+import { DUMMY_STUDENT_PHOTO } from "@/components/students/passport-photo-uploader";
 
 export type StudentRow = {
   id: string;
@@ -201,12 +202,13 @@ export function StudentsClient({
 
           return (
             <div className="flex items-center gap-3">
-              <Avatar className="h-9 w-9 border">
-                {s.avatarUrl && <AvatarImage src={s.avatarUrl} alt={s.name ?? "Avatar"} />}
-                <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
+              <div className="relative w-8 h-[41px] aspect-[413/531] rounded-sm overflow-hidden border border-border/70 shadow-2xs shrink-0 bg-muted/40">
+                <img
+                  src={s.avatarUrl || DUMMY_STUDENT_PHOTO}
+                  alt={s.name ?? "Avatar"}
+                  className="w-full h-full object-cover object-center"
+                />
+              </div>
               <div className="min-w-0">
                 <Link
                   href={`/dashboard/admin/students/${s.id}`}

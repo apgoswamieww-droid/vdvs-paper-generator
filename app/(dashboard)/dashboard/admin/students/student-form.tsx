@@ -35,6 +35,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createStudent, updateStudent } from "./actions";
 import { Medium } from "@prisma/client";
+import { PassportPhotoUploader } from "@/components/students/passport-photo-uploader";
 
 export type ClassOption = {
   id: string;
@@ -688,13 +689,11 @@ export function StudentForm({
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="avatarUrl">Profile Photo URL</Label>
-                <Input
-                  id="avatarUrl"
-                  placeholder="https://..."
+              <div className="space-y-2 sm:col-span-2 lg:col-span-3 border-t border-border/70 pt-5 mt-2">
+                <PassportPhotoUploader
                   value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
+                  onChange={setAvatarUrl}
+                  disabled={submitting}
                 />
               </div>
             </CardContent>
