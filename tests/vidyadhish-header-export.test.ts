@@ -15,7 +15,7 @@ import {
   buildHeaderContext,
   type HeaderConfig,
 } from "@/lib/paper-header";
-import { buildPaperHTML, type PaperForExport } from "@/app/api/export-pdf/route";
+import { buildPaperHTML, type PaperForExport } from "@/lib/paper-export-html";
 import { DEFAULT_PAGE_CONFIG } from "@/lib/paper-page";
 
 describe("Vidyadhish Grid Table - Header Generation & PDF Export", () => {

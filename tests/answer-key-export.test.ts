@@ -13,7 +13,7 @@ import {
   renderHorizontalAnswerKeyTable,
   buildAnswerKeyBody,
   type PaperForExport,
-} from "@/app/api/export-pdf/route";
+} from "@/lib/paper-export-html";
 
 describe("Answer Key Export - Simple Black & White Horizontal Table", () => {
   it("renders a clean black-and-white horizontal table with 10 columns per row", () => {
