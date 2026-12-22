@@ -1506,38 +1506,68 @@ export async function generatePDF(
   // Dynamic import to avoid bundling issues
   const puppeteer = await import("puppeteer-core");
 
-  // Try common Chrome/Chromium paths
-  const executablePaths = [
-    // Windows
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    `${process.env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`,
-    // macOS
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    // Linux
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium-browser",
-    "/usr/bin/chromium",
-  ];
-
   let browser = null;
+  const isServerless = Boolean(
+    process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+  );
 
-  for (const path of executablePaths) {
-    try {
-      browser = await puppeteer.default.launch({
-        executablePath: path,
-        headless: true,
-        args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
-          "--disable-dev-shm-usage",
-          "--disable-gpu",
-          "--font-render-hinting=none",
-        ],
-      });
-      break;
-    } catch {
-      continue;
+  // On Vercel / AWS Lambda, use @sparticuz/chromium
+  if (isServerless && !process.env.PUPPETEER_EXECUTABLE_PATH) {
+    const chromium = (await import("@sparticuz/chromium")).default;
+    browser = await puppeteer.default.launch({
+      args: [...chromium.args, "--font-render-hinting=none"],
+      executablePath: await chromium.executablePath(),
+      headless: true,
+    });
+  } else {
+    // Try explicit env path first, then common local Chrome/Chromium paths
+    const executablePaths = [
+      ...(process.env.PUPPETEER_EXECUTABLE_PATH
+        ? [process.env.PUPPETEER_EXECUTABLE_PATH]
+        : []),
+      // Windows
+      "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+      `${process.env.LOCALAPPDATA}\\Google\\Chrome\\Application\\chrome.exe`,
+      // macOS
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      // Linux
+      "/usr/bin/google-chrome",
+      "/usr/bin/chromium-browser",
+      "/usr/bin/chromium",
+    ];
+
+    for (const exePath of executablePaths) {
+      try {
+        browser = await puppeteer.default.launch({
+          executablePath: exePath,
+          headless: true,
+          args: [
+            "--no-sandbox",
+            "--disable-setuid-sandbox",
+            "--disable-dev-shm-usage",
+            "--disable-gpu",
+            "--font-render-hinting=none",
+          ],
+        });
+        break;
+      } catch {
+        continue;
+      }
+    }
+
+    // Fallback to @sparticuz/chromium if no local Chrome was found
+    if (!browser) {
+      try {
+        const chromium = (await import("@sparticuz/chromium")).default;
+        browser = await puppeteer.default.launch({
+          args: [...chromium.args, "--font-render-hinting=none"],
+          executablePath: await chromium.executablePath(),
+          headless: true,
+        });
+      } catch {
+        // Handled below
+      }
     }
   }
 

@@ -46,6 +46,9 @@ import {
   type PaperForExport,
 } from "@/lib/paper-export-html";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 // ============================================================
 //  POST /api/export-pdf
 //  Body: { paperId: string, documentType?: "paper" | "answer-key" | "solution" | "omr",
