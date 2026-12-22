@@ -57,7 +57,8 @@ export function DashboardHeader({ avatarUrl }: { avatarUrl?: string | null }) {
       : (name[0] ?? "U").toUpperCase();
 
   async function handleSignOut() {
-    await signOut({ callbackUrl: "/login" });
+    await signOut({ redirect: false });
+    window.location.assign("/login");
   }
 
   async function handleTogglePush() {
