@@ -71,13 +71,15 @@ export default auth((req) => {
     "/api/export-docx", // signed mobile download token verified in-route; POST still checks session
     "/_next",
     "/favicon.ico",
+    "/manifest.json",
+    "/sw.js",
   ];
   const isPublic = pathname === "/" || publicPaths.some((p) => pathname === p || pathname.startsWith(p));
 
   // Not logged in
   if (!isLoggedIn) {
     if (isPublic) return NextResponse.next();
-    const loginUrl = new URL("/login", req.url);
+    const loginUrl = new URL("/login", req.nextUrl.origin || req.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     return NextResponse.redirect(loginUrl);
   }
@@ -123,7 +125,7 @@ export default auth((req) => {
 
 export const config = {
   matcher: [
-    // Match all paths except static files and images
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // Match all paths except static files, PWA manifest/service-worker, and images
+    "/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };
