@@ -247,3 +247,42 @@
 a {
   text-decoration: none;
 }
+
+/* Bulletproof Split-Screen Login Grid (immune to CSS bundler reordering) */
+.saas-login-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 100vh;
+}
+
+.saas-login-brand {
+  display: none;
+}
+
+.saas-login-form-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+@media (min-width: 992px) {
+  .saas-login-grid {
+    grid-template-columns: 1fr 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .saas-login-brand {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .saas-login-form-pane {
+    height: 100vh;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}

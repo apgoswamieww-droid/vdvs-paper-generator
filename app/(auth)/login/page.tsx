@@ -28,15 +28,14 @@ const HIGHLIGHTS = [
 
 export default function LoginPage() {
   return (
-    <main className="vh-100 overflow-hidden container-fluid p-0 bg-body-tertiary">
-      <div className="row g-0 h-100">
-        {/* Left Brand Showcase */}
-        <div
-          className="col-lg-6 d-none d-lg-flex flex-column justify-content-between p-4 p-xl-5 text-white position-relative overflow-hidden h-100"
-          style={{
-            background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%)",
-          }}
-        >
+    <main className="saas-login-grid bg-body-tertiary">
+      {/* Left Brand Showcase */}
+      <div
+        className="saas-login-brand p-4 p-xl-5 text-white position-relative"
+        style={{
+          background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%)",
+        }}
+      >
           {/* Decorative glow */}
           <div
             className="position-absolute rounded-circle"
@@ -115,7 +114,7 @@ export default function LoginPage() {
         </div>
 
         {/* Right Sign-In Panel */}
-        <div className="col-12 col-lg-6 d-flex flex-column h-100 p-4 p-xl-5 overflow-y-auto">
+        <div className="saas-login-form-pane p-4 p-xl-5">
           <div className="d-flex align-items-center justify-content-between mb-2">
             <div className="d-flex d-lg-none align-items-center gap-2">
               <img
@@ -137,7 +136,6 @@ export default function LoginPage() {
             </Suspense>
           </div>
         </div>
-      </div>
     </main>
   );
 }
