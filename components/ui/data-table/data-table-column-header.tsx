@@ -3,7 +3,6 @@
 import type { Column } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,53 +23,63 @@ export function DataTableColumnHeader<TData, TValue>({
   className,
 }: DataTableColumnHeaderProps<TData, TValue>) {
   if (!column.getCanSort()) {
-    return <div className={cn("text-xs font-bold uppercase tracking-wider", className)}>{title}</div>;
+    return (
+      <div
+        className={cn(
+          "fw-bold text-uppercase text-body-secondary text-nowrap",
+          className
+        )}
+        style={{ fontSize: "0.72rem", letterSpacing: "0.05em" }}
+      >
+        {title}
+      </div>
+    );
   }
 
   const isSorted = column.getIsSorted();
 
   return (
-    <div className={cn("flex items-center gap-1.5", className)}>
+    <div className={cn("d-inline-flex align-items-center", className)}>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button
-              variant="ghost"
-              size="sm"
-              className="-ml-2 h-8 data-popup-open:bg-accent text-xs font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <span>{title}</span>
-              {isSorted === "desc" ? (
-                <ArrowDown className="ml-1 h-3.5 w-3.5 text-primary" />
-              ) : isSorted === "asc" ? (
-                <ArrowUp className="ml-1 h-3.5 w-3.5 text-primary" />
-              ) : (
-                <ChevronsUpDown className="ml-1 h-3.5 w-3.5 opacity-50" />
-              )}
-            </Button>
+            <button
+              type="button"
+              className="btn btn-link btn-sm p-0 border-0 text-decoration-none d-inline-flex align-items-center gap-1 fw-bold text-uppercase text-body-secondary text-nowrap"
+              style={{ fontSize: "0.72rem", letterSpacing: "0.05em" }}
+            />
           }
-        />
-        <DropdownMenuContent align="start" className="w-40">
+        >
+          <span>{title}</span>
+          {isSorted === "desc" ? (
+            <ArrowDown size={13} className="text-primary flex-shrink-0" />
+          ) : isSorted === "asc" ? (
+            <ArrowUp size={13} className="text-primary flex-shrink-0" />
+          ) : (
+            <ChevronsUpDown size={13} className="opacity-50 flex-shrink-0" />
+          )}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" style={{ minWidth: 150 }}>
           <DropdownMenuItem
             onClick={() => column.toggleSorting(false)}
-            className="cursor-pointer gap-2 text-xs"
+            className="cursor-pointer gap-2 small"
           >
-            <ArrowUp className="h-3.5 w-3.5 text-muted-foreground" />
+            <ArrowUp size={14} className="text-body-secondary" />
             <span>Ascending</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => column.toggleSorting(true)}
-            className="cursor-pointer gap-2 text-xs"
+            className="cursor-pointer gap-2 small"
           >
-            <ArrowDown className="h-3.5 w-3.5 text-muted-foreground" />
+            <ArrowDown size={14} className="text-body-secondary" />
             <span>Descending</span>
           </DropdownMenuItem>
           {isSorted && (
             <DropdownMenuItem
               onClick={() => column.clearSorting()}
-              className="cursor-pointer gap-2 text-xs"
+              className="cursor-pointer gap-2 small"
             >
-              <ChevronsUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+              <ChevronsUpDown size={14} className="text-body-secondary" />
               <span>Clear Sort</span>
             </DropdownMenuItem>
           )}
@@ -79,9 +88,9 @@ export function DataTableColumnHeader<TData, TValue>({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => column.toggleVisibility(false)}
-                className="cursor-pointer gap-2 text-xs"
+                className="cursor-pointer gap-2 small"
               >
-                <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+                <EyeOff size={14} className="text-body-secondary" />
                 <span>Hide Column</span>
               </DropdownMenuItem>
             </>
@@ -91,4 +100,3 @@ export function DataTableColumnHeader<TData, TValue>({
     </div>
   );
 }
-

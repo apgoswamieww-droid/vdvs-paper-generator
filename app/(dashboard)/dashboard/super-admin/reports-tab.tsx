@@ -202,15 +202,17 @@ export function ReportsTab() {
 
               {/* Search query */}
               <div className="space-y-1.5 min-w-[180px]">
-                <Label className="text-xs font-semibold text-muted-foreground">Search</Label>
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Label className="small fw-semibold text-body-secondary">Search</Label>
+                <div className="input-group input-group-sm">
+                  <span className="input-group-text bg-body border-end-0 text-body-secondary">
+                    <Search size={14} />
+                  </span>
                   <Input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && loadData()}
                     placeholder="Filter records..."
-                    className="h-9 pl-8 text-xs bg-background"
+                    className="form-control-sm border-start-0 ps-1"
                   />
                 </div>
               </div>

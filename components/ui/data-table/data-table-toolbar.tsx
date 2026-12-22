@@ -33,28 +33,29 @@ export function DataTableToolbar<TData>({
   const searchValue = (searchColumn?.getFilterValue() as string) ?? "";
 
   return (
-    <div className="flex flex-col gap-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 py-2">
       {/* Search and faceted filters */}
-      <div className="flex flex-1 flex-wrap items-center gap-2">
+      <div className="d-flex flex-grow-1 flex-wrap align-items-center gap-2">
         {searchColumn && (
-          <div className="relative w-full sm:w-64 md:w-80">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <div className="input-group input-group-sm" style={{ maxWidth: 320 }}>
+            <span className="input-group-text bg-body border-end-0 text-body-secondary">
+              <Search size={14} />
+            </span>
             <Input
               placeholder={searchPlaceholder}
               value={searchValue}
               onChange={(event) => searchColumn.setFilterValue(event.target.value)}
-              className="h-8 pl-8 pr-8 text-xs bg-background/80"
+              className="form-control-sm border-start-0 ps-1"
             />
             {searchValue ? (
-              <Button
-                variant="ghost"
-                size="sm"
+              <button
+                type="button"
                 onClick={() => searchColumn.setFilterValue("")}
-                className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
+                className="btn btn-outline-secondary btn-sm border-start-0"
+                aria-label="Clear search"
               >
-                <X className="h-3 w-3" />
-                <span className="sr-only">Clear search</span>
-              </Button>
+                <X size={13} />
+              </button>
             ) : null}
           </div>
         )}
@@ -66,17 +67,18 @@ export function DataTableToolbar<TData>({
         {isFiltered && (
           <Button
             variant="ghost"
+            size="sm"
             onClick={() => table.resetColumnFilters()}
-            className="h-8 px-2 lg:px-3 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+            className="text-body-secondary"
           >
             Reset
-            <X className="ml-1.5 h-3.5 w-3.5" />
+            <X size={14} />
           </Button>
         )}
       </div>
 
       {/* Right side actions, export & column view options */}
-      <div className="flex items-center gap-2">
+      <div className="d-flex align-items-center gap-2">
         {actions}
         {enableExport && (
           <DataTableExport table={table} filename={exportFilename} />
@@ -86,4 +88,3 @@ export function DataTableToolbar<TData>({
     </div>
   );
 }
-

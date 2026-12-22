@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { prismaMock, notifyManyMock } = vi.hoisted(() => ({
   prismaMock: {
     user: { findFirst: vi.fn(), findMany: vi.fn() },
+    teacherSubject: { findMany: vi.fn() },
     question: {
       count: vi.fn(),
       findMany: vi.fn(),
@@ -113,6 +114,7 @@ function makeRequest(
 beforeEach(() => {
   vi.resetAllMocks();
   prismaMock.user.findFirst.mockResolvedValue(TEACHER_USER);
+  prismaMock.teacherSubject.findMany.mockResolvedValue([]);
   prismaMock.question.count.mockResolvedValue(1);
   prismaMock.question.findMany.mockResolvedValue([]);
   prismaMock.question.updateMany.mockResolvedValue({ count: 1 });
@@ -164,7 +166,6 @@ describe("GET /api/app/teacher/review-queue", () => {
         where: expect.objectContaining({
           schoolId: "school_1",
           status: "PENDING",
-          assignedTeacherId: "teacher_1",
           OR: expect.arrayContaining([
             { questionText: { contains: "mirror" } },
           ]),
@@ -203,7 +204,7 @@ describe("GET /api/app/teacher/review-queue/[id]", () => {
           id: "question_1",
           schoolId: "school_1",
           status: "PENDING",
-          assignedTeacherId: "teacher_1",
+          OR: [{ assignedTeacherId: "teacher_1" }, { assignedTeacherId: null }],
         },
       })
     );
@@ -266,7 +267,7 @@ describe("POST /api/app/teacher/review-queue/[id]/decision", () => {
         id: "question_1",
         schoolId: "school_1",
         status: "PENDING",
-        assignedTeacherId: "teacher_1",
+        OR: [{ assignedTeacherId: "teacher_1" }, { assignedTeacherId: null }],
       },
       data: expect.objectContaining({
         status: "APPROVED",
@@ -310,7 +311,7 @@ describe("POST /api/app/teacher/review-queue/[id]/decision", () => {
         id: "question_1",
         schoolId: "school_1",
         status: "PENDING",
-        assignedTeacherId: "teacher_1",
+        OR: [{ assignedTeacherId: "teacher_1" }, { assignedTeacherId: null }],
       },
       data: { status: "REJECTED", reviewedById: "teacher_1" },
     });

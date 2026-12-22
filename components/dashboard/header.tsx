@@ -82,22 +82,25 @@ export function DashboardHeader({ avatarUrl }: { avatarUrl?: string | null }) {
   const shownItems = items.slice(0, 8);
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background/80 backdrop-blur-xl px-4 lg:px-6">
+    <header
+      className="saas-topbar sticky-top z-20 d-flex align-items-center justify-content-between px-3 px-lg-4"
+      style={{ height: 56 }}
+    >
       {/* Left: mobile sidebar toggle */}
       <Button
         variant="ghost"
         size="icon-sm"
-        className="shrink-0 lg:hidden"
+        className="flex-shrink-0 lg:hidden"
         onClick={() => window.dispatchEvent(new CustomEvent("toggle-sidebar"))}
       >
-        <PanelLeft className="h-5 w-5" />
+        <PanelLeft size={20} />
       </Button>
 
       {/* Left: desktop spacer */}
-      <div className="hidden lg:block" />
+      <div className="d-none d-lg-block" />
 
       {/* Right: theme toggle + notification + profile */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="d-flex align-items-center gap-2">
         {/* ── Dark / Light / System Mode Toggle ── */}
         <ThemeToggle />
 
@@ -107,35 +110,40 @@ export function DashboardHeader({ avatarUrl }: { avatarUrl?: string | null }) {
             aria-label="Notifications"
             render={
               <button
+                type="button"
                 aria-label="Notifications"
-                className="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                className="btn btn-outline-secondary btn-sm position-relative d-inline-flex align-items-center justify-content-center rounded-circle border"
+                style={{ width: 36, height: 36 }}
               />
             }
           >
-            <Bell className="h-5 w-5" />
+            <Bell size={17} />
             {unreadCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-secondary px-1 text-[9px] font-bold text-primary leading-none">
+              <span
+                className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                style={{ fontSize: 10 }}
+              >
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="w-80 p-0">
+          <DropdownMenuContent align="end" className="p-0" style={{ width: 320 }}>
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="flex items-center justify-between px-4 py-3">
-                <span className="font-[Rasa] text-sm font-semibold">Notifications</span>
+              <DropdownMenuLabel className="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+                <span className="fw-bold text-body small">Notifications</span>
                 {unreadCount > 0 && (
                   <button
                     type="button"
                     onClick={() => void markAllRead()}
-                    className="rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-secondary hover:bg-secondary/25 transition-colors"
+                    className="btn btn-link btn-sm p-0 text-decoration-none fw-semibold"
+                    style={{ fontSize: 11 }}
                   >
                     Mark all read
                   </button>
                 )}
               </DropdownMenuLabel>
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
 
             {/* Push opt-in — only shown until the browser is subscribed */}
             {showPushPrompt && (
@@ -233,56 +241,61 @@ export function DashboardHeader({ avatarUrl }: { avatarUrl?: string | null }) {
         </DropdownMenu>
 
         {/* Divider */}
-        <div className="mx-1 h-6 w-px bg-border" />
+        <div className="vr mx-1 my-2" />
 
         {/* ── Profile Dropdown ── */}
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <button className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted transition-colors" />
+              <button
+                type="button"
+                className="btn btn-sm d-inline-flex align-items-center gap-2 rounded-pill border bg-body px-2 py-1 text-start"
+              />
             }
           >
-            <Avatar className="h-7 w-7 ring-2 ring-secondary/20">
+            <Avatar size="sm">
               <AvatarImage src={avatarImg || undefined} alt={name} />
-              <AvatarFallback className="bg-primary text-secondary text-[10px] font-bold">
+              <AvatarFallback className="bg-primary text-white fw-bold" style={{ fontSize: 11 }}>
                 {initials}
               </AvatarFallback>
             </Avatar>
-            <div className="hidden sm:flex flex-col min-w-0">
-              <span className="font-[Nunito] text-xs font-semibold leading-tight text-foreground truncate">
+            <div className="d-none d-sm-flex flex-column text-start lh-1 pe-1" style={{ maxWidth: 140 }}>
+              <span className="fw-semibold text-body text-truncate" style={{ fontSize: 12 }}>
                 {status === "loading" ? "…" : name}
               </span>
-              <span className="font-[Nunito] text-[10px] leading-tight text-muted-foreground truncate">
-                {status === "loading" ? "…" : email}
+              <span className="text-body-secondary text-truncate" style={{ fontSize: 10 }}>
+                {status === "loading" ? "…" : roleLabel}
               </span>
             </div>
-            <ChevronDown className="hidden sm:block h-3 w-3 shrink-0 text-muted-foreground" />
+            <ChevronDown size={14} className="d-none d-sm-block text-body-secondary flex-shrink-0" />
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuContent align="end" style={{ minWidth: 230 }}>
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="font-normal p-3">
-                <div className="flex items-center gap-3">
-                  <Avatar className="h-9 w-9 ring-2 ring-secondary/20">
+              <DropdownMenuLabel className="p-3">
+                <div className="d-flex align-items-center gap-2">
+                  <Avatar>
                     <AvatarImage src={avatarImg || undefined} alt={name} />
-                    <AvatarFallback className="bg-primary text-secondary text-xs font-bold">
+                    <AvatarFallback className="bg-primary text-white fw-bold small">
                       {initials}
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <p className="font-[Nunito] text-sm font-semibold">{roleLabel}</p>
-                    <p className="font-[Nunito] text-xs text-muted-foreground truncate">{email}</p>
+                    <p className="fw-bold text-body mb-0 small text-truncate">{name}</p>
+                    <p className="text-body-secondary mb-0 text-truncate" style={{ fontSize: 11 }}>
+                      {email || roleLabel}
+                    </p>
                   </div>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem render={<Link href="/dashboard/settings" />}>
-              <User className="h-4 w-4" />
-              Profile
+              <User size={15} />
+              Profile &amp; Settings
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onClick={() => void handleSignOut()}>
-              <LogOut className="h-4 w-4" />
+              <LogOut size={15} />
               Sign Out
             </DropdownMenuItem>
           </DropdownMenuContent>

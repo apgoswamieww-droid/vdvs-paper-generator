@@ -1,71 +1,119 @@
-import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion"
-import { cn } from "cn"
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react"
+"use client";
 
-function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {
+import * as React from "react";
+import BsAccordion from "react-bootstrap/Accordion";
+import { useAccordionButton } from "react-bootstrap/AccordionButton";
+import AccordionContext from "react-bootstrap/AccordionContext";
+import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { cn } from "cn";
+
+const AccordionItemContext = React.createContext<string>("0");
+
+type AccordionProps = React.ComponentProps<"div"> & {
+  defaultValue?: string | string[];
+  value?: string | string[];
+  onValueChange?: (value: string[]) => void;
+  multiple?: boolean;
+};
+
+function Accordion({
+  className,
+  defaultValue,
+  value,
+  multiple,
+  ...props
+}: AccordionProps) {
+  const activeKey = Array.isArray(value) ? value[0] : value;
+  const defaultActiveKey = Array.isArray(defaultValue) ? defaultValue[0] : defaultValue;
+
   return (
-    <AccordionPrimitive.Root
+    <BsAccordion
+      flush
+      alwaysOpen={multiple}
+      activeKey={activeKey}
+      defaultActiveKey={defaultActiveKey}
       data-slot="accordion"
-      className={cn("flex w-full flex-col", className)}
-      {...props}
+      className={cn("w-100", className)}
+      {...(props as React.ComponentProps<typeof BsAccordion>)}
     />
-  )
+  );
 }
 
-function AccordionItem({ className, ...props }: AccordionPrimitive.Item.Props) {
+function AccordionItem({
+  className,
+  value,
+  ...props
+}: React.ComponentProps<"div"> & { value?: string }) {
+  const fallbackId = React.useId();
+  const eventKey = value ?? fallbackId;
+
   return (
-    <AccordionPrimitive.Item
-      data-slot="accordion-item"
-      className={cn("not-last:border-b", className)}
-      {...props}
-    />
-  )
+    <AccordionItemContext.Provider value={eventKey}>
+      <BsAccordion.Item
+        eventKey={eventKey}
+        data-slot="accordion-item"
+        className={cn("border-bottom", className)}
+        {...props}
+      />
+    </AccordionItemContext.Provider>
+  );
 }
 
 function AccordionTrigger({
   className,
   children,
+  onClick,
   ...props
-}: AccordionPrimitive.Trigger.Props) {
+}: React.ComponentProps<"button">) {
+  const eventKey = React.useContext(AccordionItemContext);
+  const { activeEventKey } = React.useContext(AccordionContext);
+  const isExpanded = Array.isArray(activeEventKey)
+    ? activeEventKey.includes(eventKey)
+    : activeEventKey === eventKey;
+
+  const decoratedOnClick = useAccordionButton(eventKey, (e) => {
+    onClick?.(e as unknown as React.MouseEvent<HTMLButtonElement>);
+  });
+
   return (
-    <AccordionPrimitive.Header className="flex">
-      <AccordionPrimitive.Trigger
+    <h2 className="accordion-header m-0">
+      <button
+        type="button"
+        aria-expanded={isExpanded}
         data-slot="accordion-trigger"
+        onClick={decoratedOnClick}
         className={cn(
-          "group/accordion-trigger relative flex flex-1 items-start justify-between rounded-lg border border-transparent py-2.5 text-left text-sm font-medium transition-all outline-none hover:underline focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:after:border-ring aria-disabled:pointer-events-none aria-disabled:opacity-50 **:data-[slot=accordion-trigger-icon]:ml-auto **:data-[slot=accordion-trigger-icon]:size-4 **:data-[slot=accordion-trigger-icon]:text-muted-foreground",
+          "accordion-button bg-transparent shadow-none py-2 px-0 fw-medium small d-flex align-items-center justify-content-between w-100",
+          !isExpanded && "collapsed",
           className
         )}
         {...props}
       >
-        {children}
-        <ChevronDownIcon data-slot="accordion-trigger-icon" className="pointer-events-none shrink-0 group-aria-expanded/accordion-trigger:hidden" />
-        <ChevronUpIcon data-slot="accordion-trigger-icon" className="pointer-events-none hidden shrink-0 group-aria-expanded/accordion-trigger:inline" />
-      </AccordionPrimitive.Trigger>
-    </AccordionPrimitive.Header>
-  )
+        <span>{children}</span>
+        {isExpanded ? (
+          <ChevronUpIcon size={16} className="ms-auto flex-shrink-0 text-body-secondary" />
+        ) : (
+          <ChevronDownIcon size={16} className="ms-auto flex-shrink-0 text-body-secondary" />
+        )}
+      </button>
+    </h2>
+  );
 }
 
 function AccordionContent({
   className,
   children,
   ...props
-}: AccordionPrimitive.Panel.Props) {
+}: React.ComponentProps<"div">) {
   return (
-    <AccordionPrimitive.Panel
+    <BsAccordion.Body
       data-slot="accordion-content"
-      className="overflow-hidden text-sm data-open:animate-accordion-down data-closed:animate-accordion-up"
+      className={cn("pt-0 pb-3 px-0 small", className)}
       {...props}
     >
-      <div
-        className={cn(
-          "h-(--accordion-panel-height) pt-0 pb-2.5 data-ending-style:h-0 data-starting-style:h-0 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
-          className
-        )}
-      >
-        {children}
-      </div>
-    </AccordionPrimitive.Panel>
-  )
+      {children}
+    </BsAccordion.Body>
+  );
 }
 
-export { Accordion, AccordionItem, AccordionTrigger, AccordionContent }
+export { Accordion, AccordionItem, AccordionTrigger, AccordionContent };

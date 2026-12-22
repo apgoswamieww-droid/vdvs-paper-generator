@@ -173,7 +173,7 @@ describe("Paper Builder Wizard - Edit Flow", () => {
     // Verify we are on Step 7 Review & Update Paper
     const saveBtn = el.querySelector("#save-paper-btn") as HTMLButtonElement;
     expect(saveBtn).not.toBeNull();
-    expect(saveBtn.textContent).toContain("Update Paper");
+    expect(saveBtn.textContent).toContain("Update Draft");
 
     // Click Update Paper
     await act(async () => {

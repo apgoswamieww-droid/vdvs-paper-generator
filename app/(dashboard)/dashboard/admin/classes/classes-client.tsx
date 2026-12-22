@@ -118,28 +118,39 @@ export function ClassesClient({
   ], [deletingId]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-[Rasa] text-3xl font-bold tracking-tight">Classes & Sections</h1>
-          <p className="font-[Nunito] mt-1 text-sm text-muted-foreground">
-            Academic levels used to organise students and curriculum.
-          </p>
+    <div className="d-flex flex-column gap-4">
+      <div className="card p-4">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="saas-icon-box"
+              style={{ backgroundColor: "rgba(79, 70, 229, 0.12)", color: "#4f46e5" }}
+            >
+              <GraduationCap size={22} />
+            </div>
+            <div>
+              <h1 className="h4 fw-bold mb-1 text-body">Classes &amp; Sections</h1>
+              <p className="small text-body-secondary mb-0">
+                Academic levels used to organise students and curriculum.
+              </p>
+            </div>
+          </div>
+          <Button onClick={() => setOpen(true)}>
+            <Plus size={16} />
+            Add Class
+          </Button>
         </div>
-        <Button className="gap-2 font-[Nunito]" onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Add Class
-        </Button>
       </div>
 
       {auditSchoolId && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
-          <ShieldAlert className="h-4 w-4 shrink-0" />
+        <div className="alert alert-warning d-flex align-items-center gap-2 mb-0 small">
+          <ShieldAlert size={16} className="flex-shrink-0" />
           Audit mode — viewed as a super admin.
         </div>
       )}
 
-      {/* shadcn DataTable Component */}
+      {/* Bootstrap DataTable Card */}
+      <div className="card p-3 p-lg-4">
       <DataTable
         columns={columns}
         data={classes}
@@ -149,9 +160,9 @@ export function ClassesClient({
         initialPageSize={10}
         exportFilename="classes_sections.csv"
         emptyMessage={
-          <div className="flex flex-col items-center justify-center space-y-2 py-8 text-center text-muted-foreground">
-            <GraduationCap className="h-8 w-8 opacity-40" />
-            <span className="font-semibold text-foreground">
+          <div className="d-flex flex-column align-items-center justify-content-center gap-2 py-5 text-center text-body-secondary">
+            <GraduationCap size={28} className="opacity-50" />
+            <span className="fw-semibold text-body small">
               {classes.length === 0
                 ? "No classes yet — click “Add Class” to get started."
                 : "No classes match your search query."}
@@ -159,6 +170,7 @@ export function ClassesClient({
           </div>
         }
       />
+      </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-sm">

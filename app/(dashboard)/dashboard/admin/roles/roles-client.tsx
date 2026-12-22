@@ -223,95 +223,97 @@ export function RolesClient({ roles: initialRoles, schoolId, isAudit }: RolesCli
   return (
     <div className="space-y-6 p-6">
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground font-[Rasa]">
-              Roles & Permissions
-            </h1>
-            <Badge variant="secondary" className="font-normal text-xs">
-              રોલ્સ અને પરમિશન્સ
-            </Badge>
+      <div className="card p-4 mb-4">
+        <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="saas-icon-box"
+              style={{ backgroundColor: "rgba(79, 70, 229, 0.12)", color: "#4f46e5" }}
+            >
+              <Shield className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="d-flex align-items-center gap-2">
+                <h1 className="h4 fw-bold mb-0 text-body">Roles &amp; Permissions</h1>
+                <Badge variant="secondary">રોલ્સ અને પરમિશન્સ</Badge>
+              </div>
+              <p className="small text-body-secondary mb-0 mt-1">
+                Configure granular access rights for paper setters, exam in-charges, reviewers, and teachers.
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            Configure granular access rights for paper setters, exam in-charges, reviewers, and teachers.
-          </p>
-        </div>
 
-        <Button onClick={handleOpenCreate} className="gap-2 shadow-sm font-medium">
-          <Plus className="h-4 w-4" />
-          Create Custom Role
-        </Button>
+          <Button onClick={handleOpenCreate}>
+            <Plus size={16} />
+            Create Custom Role
+          </Button>
+        </div>
       </div>
 
       {/* Role Stats Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider">
-              Total Staff Roles
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-foreground">
-              {initialRoles.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">
-              {systemRoles.length} system presets, {customRoles.length} custom defined
-            </p>
-          </CardContent>
-        </Card>
+      <div className="row g-3 g-lg-4 mb-4">
+        <div className="col-12 col-md-4">
+          <Card className="saas-stat-card h-100">
+            <CardContent className="p-4">
+              <p className="small fw-semibold text-body-secondary text-uppercase mb-1">
+                Total Staff Roles
+              </p>
+              <h2 className="display-6 fw-bold mb-1 text-body">{initialRoles.length}</h2>
+              <p className="small text-body-secondary mb-0">
+                {systemRoles.length} system presets, {customRoles.length} custom defined
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider">
-              System Presets
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-primary">
-              {systemRoles.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">
-              Built-in school workflows (Exam In-Charge, HOD, Reviewer)
-            </p>
-          </CardContent>
-        </Card>
+        <div className="col-12 col-md-4">
+          <Card className="saas-stat-card h-100">
+            <CardContent className="p-4">
+              <p className="small fw-semibold text-body-secondary text-uppercase mb-1">
+                System Presets
+              </p>
+              <h2 className="display-6 fw-bold mb-1 text-primary">{systemRoles.length}</h2>
+              <p className="small text-body-secondary mb-0">
+                Built-in workflows (Exam In-Charge, HOD, Reviewer)
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wider">
-              Assigned Staff
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-foreground">
-              {initialRoles.reduce((acc, r) => acc + r.userCount, 0)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">
-              Staff members actively mapped to customized roles
-            </p>
-          </CardContent>
-        </Card>
+        <div className="col-12 col-md-4">
+          <Card className="saas-stat-card h-100">
+            <CardContent className="p-4">
+              <p className="small fw-semibold text-body-secondary text-uppercase mb-1">
+                Assigned Staff
+              </p>
+              <h2 className="display-6 fw-bold mb-1 text-success">
+                {initialRoles.reduce((acc, r) => acc + r.userCount, 0)}
+              </h2>
+              <p className="small text-body-secondary mb-0">
+                Staff members mapped to customized roles
+              </p>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* Roles List */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold tracking-tight text-foreground">
+      <div className="d-flex flex-column gap-3">
+        <div className="d-flex align-items-center justify-content-between">
+          <h2 className="h5 fw-bold mb-0 text-body">
             Configured Roles ({initialRoles.length})
           </h2>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="row g-3 g-lg-4">
           {initialRoles.map((role) => {
             const permCount = role.permissions.length;
             const isAll = permCount === ALL_PERMISSIONS.length;
 
             return (
+              <div key={role.id} className="col-12 col-md-6 col-lg-4">
               <Card
-                key={role.id}
-                className="group relative flex flex-col justify-between border-border/70 bg-card/70 transition-all hover:border-primary/40 hover:shadow-md"
+                className="group relative h-100 d-flex flex-column justify-content-between transition-all"
               >
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2">
@@ -434,6 +436,7 @@ export function RolesClient({ roles: initialRoles, schoolId, isAudit }: RolesCli
                   </div>
                 </div>
               </Card>
+              </div>
             );
           })}
         </div>

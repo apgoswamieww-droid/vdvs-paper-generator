@@ -417,72 +417,108 @@ export function StudentsClient({
       />
 
       {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Students Directory</h1>
-            <Badge variant="secondary" className="font-semibold text-xs">
-              {totalCount} Total
-            </Badge>
+      <div className="card p-4 mb-4">
+        <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="saas-icon-box"
+              style={{ backgroundColor: "rgba(79, 70, 229, 0.12)", color: "#4f46e5" }}
+            >
+              <GraduationCap size={22} />
+            </div>
+            <div>
+              <div className="d-flex align-items-center gap-2">
+                <h1 className="h4 fw-bold mb-0 text-body">Students Directory</h1>
+                <Badge variant="secondary" className="fw-semibold">
+                  {totalCount} Total
+                </Badge>
+              </div>
+              <p className="small text-body-secondary mb-0 mt-1">
+                Manage student enrollments, profiles, academic records, and login credentials.
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Manage student enrollments, profiles, academic records, and login credentials.
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            onClick={() => setImportOpen(true)}
-            className="flex items-center gap-2"
-          >
-            <Upload className="h-4 w-4" />
-            <span>Import Excel</span>
-          </Button>
-          <Link
-            href="/dashboard/admin/students/new"
-            className={cn(buttonVariants({ variant: "default" }), "flex items-center gap-2")}
-          >
-            <Plus className="h-4 w-4" />
-            <span>Enroll Student</span>
-          </Link>
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              onClick={() => setImportOpen(true)}
+            >
+              <Upload size={16} />
+              <span>Import Excel</span>
+            </Button>
+            <Link
+              href="/dashboard/admin/students/new"
+              className={cn(buttonVariants({ variant: "default" }))}
+            >
+              <Plus size={16} />
+              <span>Enroll Student</span>
+            </Link>
+          </div>
         </div>
       </div>
 
       {/* Quick Stat Highlights */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="bg-card/50">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Total Enrolled</CardTitle>
-            <Users className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalCount}</div>
-            <p className="text-xs text-muted-foreground mt-1">Across all registered classes</p>
-          </CardContent>
-        </Card>
+      <div className="row g-3 g-lg-4 mb-4">
+        <div className="col-12 col-md-4">
+          <Card className="saas-stat-card h-100">
+            <CardContent className="p-4">
+              <div className="d-flex align-items-start justify-content-between gap-3">
+                <div>
+                  <p className="small fw-semibold text-body-secondary mb-1">Total Enrolled</p>
+                  <h2 className="display-6 fw-bold mb-1 text-body">{totalCount}</h2>
+                  <span className="small text-body-secondary">Across all registered classes</span>
+                </div>
+                <div
+                  className="saas-icon-box"
+                  style={{ backgroundColor: "rgba(79, 70, 229, 0.12)", color: "#4f46e5" }}
+                >
+                  <Users size={22} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card className="bg-card/50">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Active Accounts</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{activeCount}</div>
-            <p className="text-xs text-muted-foreground mt-1">Eligible to take online exams</p>
-          </CardContent>
-        </Card>
+        <div className="col-12 col-md-4">
+          <Card className="saas-stat-card h-100">
+            <CardContent className="p-4">
+              <div className="d-flex align-items-start justify-content-between gap-3">
+                <div>
+                  <p className="small fw-semibold text-body-secondary mb-1">Active Accounts</p>
+                  <h2 className="display-6 fw-bold mb-1 text-success">{activeCount}</h2>
+                  <span className="small text-body-secondary">Eligible for online exams</span>
+                </div>
+                <div
+                  className="saas-icon-box"
+                  style={{ backgroundColor: "rgba(16, 185, 129, 0.12)", color: "#10b981" }}
+                >
+                  <CheckCircle2 size={22} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card className="bg-card/50">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Inactive / Suspended</CardTitle>
-            <XCircle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-muted-foreground">{inactiveCount}</div>
-            <p className="text-xs text-muted-foreground mt-1">Login disabled</p>
-          </CardContent>
-        </Card>
+        <div className="col-12 col-md-4">
+          <Card className="saas-stat-card h-100">
+            <CardContent className="p-4">
+              <div className="d-flex align-items-start justify-content-between gap-3">
+                <div>
+                  <p className="small fw-semibold text-body-secondary mb-1">Inactive / Suspended</p>
+                  <h2 className="display-6 fw-bold mb-1 text-body-secondary">{inactiveCount}</h2>
+                  <span className="small text-body-secondary">Login access disabled</span>
+                </div>
+                <div
+                  className="saas-icon-box"
+                  style={{ backgroundColor: "rgba(239, 68, 68, 0.10)", color: "#ef4444" }}
+                >
+                  <XCircle size={22} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* Data Table */}

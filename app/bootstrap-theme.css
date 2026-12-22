@@ -1,0 +1,249 @@
+/* ============================================================
+   MODERN EXECUTIVE SAAS — BOOTSTRAP 5.3 DESIGN SYSTEM
+   Palette: Indigo (#4f46e5) + Deep Slate (#0f172a) + Cool Canvas (#f4f6fb)
+   ============================================================ */
+
+:root,
+[data-bs-theme="light"] {
+  --bs-primary: #4f46e5;
+  --bs-primary-rgb: 79, 70, 229;
+  --bs-secondary: #64748b;
+  --bs-secondary-rgb: 100, 116, 139;
+  --bs-success: #10b981;
+  --bs-success-rgb: 16, 185, 129;
+  --bs-warning: #f59e0b;
+  --bs-warning-rgb: 245, 158, 11;
+  --bs-danger: #ef4444;
+  --bs-danger-rgb: 239, 68, 68;
+  --bs-info: #0ea5e9;
+  --bs-info-rgb: 14, 165, 233;
+
+  --bs-body-bg: #f4f6fb;
+  --bs-body-color: #0f172a;
+  --bs-secondary-color: #64748b;
+  --bs-tertiary-bg: #eef2f7;
+  --bs-border-color: #e2e8f0;
+  --bs-border-radius: 0.75rem;
+  --bs-border-radius-sm: 0.5rem;
+  --bs-border-radius-lg: 1rem;
+  --bs-border-radius-xl: 1.25rem;
+  --bs-card-bg: #ffffff;
+  --bs-card-border-color: rgba(15, 23, 42, 0.08);
+  --bs-font-sans-serif: "Nunito", "Noto Sans", system-ui, -apple-system, sans-serif;
+
+  /* Executive Slate Sidebar */
+  --saas-sidebar-bg: #0f172a;
+  --saas-sidebar-border: rgba(255, 255, 255, 0.08);
+  --saas-sidebar-text: #94a3b8;
+  --saas-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+  --saas-sidebar-active-bg: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  --saas-sidebar-active-color: #ffffff;
+  --saas-header-bg: rgba(255, 255, 255, 0.9);
+  --saas-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 6px 16px -4px rgba(15, 23, 42, 0.05);
+  --saas-card-shadow-hover: 0 10px 25px -5px rgba(15, 23, 42, 0.09), 0 4px 10px -4px rgba(79, 70, 229, 0.08);
+}
+
+[data-bs-theme="dark"] {
+  --bs-primary: #6366f1;
+  --bs-primary-rgb: 99, 102, 241;
+  --bs-secondary: #94a3b8;
+  --bs-secondary-rgb: 148, 163, 184;
+  --bs-body-bg: #090d16;
+  --bs-body-color: #f1f5f9;
+  --bs-secondary-color: #94a3b8;
+  --bs-tertiary-bg: #131c2e;
+  --bs-border-color: rgba(148, 163, 184, 0.14);
+  --bs-card-bg: #111827;
+  --bs-card-border-color: rgba(148, 163, 184, 0.14);
+
+  --saas-sidebar-bg: #0b1120;
+  --saas-sidebar-border: rgba(148, 163, 184, 0.12);
+  --saas-sidebar-text: #94a3b8;
+  --saas-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+  --saas-sidebar-active-bg: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  --saas-sidebar-active-color: #ffffff;
+  --saas-header-bg: rgba(17, 24, 39, 0.88);
+  --saas-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 6px 16px -4px rgba(0, 0, 0, 0.25);
+  --saas-card-shadow-hover: 0 12px 28px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* Crisp SaaS Card */
+.card {
+  border-radius: var(--bs-border-radius-lg);
+  border: 1px solid var(--bs-card-border-color);
+  background-color: var(--bs-card-bg);
+  box-shadow: var(--saas-card-shadow);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.saas-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--saas-card-shadow-hover);
+  border-color: rgba(var(--bs-primary-rgb), 0.28);
+}
+
+/* Icon Badge Box */
+.saas-icon-box {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Hero Welcome Strip */
+.saas-hero-banner {
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%);
+  color: #ffffff;
+  border-radius: var(--bs-border-radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 30px -8px rgba(49, 46, 129, 0.35);
+}
+
+/* Crisp Buttons */
+.btn {
+  border-radius: var(--bs-border-radius-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  transition: all 0.15s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  --bs-btn-bg: #4f46e5;
+  --bs-btn-border-color: #4f46e5;
+  --bs-btn-hover-bg: #4338ca;
+  --bs-btn-hover-border-color: #4338ca;
+  --bs-btn-active-bg: #3730a3;
+  --bs-btn-active-border-color: #3730a3;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+}
+
+/* Clean Form Controls */
+.form-control,
+.form-select {
+  border-radius: var(--bs-border-radius-sm);
+  border-color: var(--bs-border-color);
+  background-color: var(--bs-card-bg);
+  color: var(--bs-body-color);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.16);
+}
+
+/* Clean Tables */
+.table > :not(caption) > * > * {
+  background-color: transparent;
+  border-bottom-color: var(--bs-border-color);
+  vertical-align: middle;
+}
+
+.table thead th {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--bs-secondary-color);
+  background-color: var(--bs-tertiary-bg);
+}
+
+/* Executive Sidebar & Navigation */
+.saas-sidebar {
+  background-color: var(--saas-sidebar-bg);
+  border-right: 1px solid var(--saas-sidebar-border);
+  color: #f8fafc;
+}
+
+.saas-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.625rem;
+  color: var(--saas-sidebar-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.saas-nav-link:hover {
+  background-color: var(--saas-sidebar-hover-bg);
+  color: #ffffff;
+}
+
+.saas-nav-link.active {
+  background: var(--saas-sidebar-active-bg);
+  color: var(--saas-sidebar-active-color);
+  font-weight: 600;
+  box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.45);
+}
+
+.saas-topbar {
+  background-color: var(--saas-header-bg);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.saas-list-row {
+  padding: 0.75rem 0.5rem;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s ease;
+}
+
+.saas-list-row:hover {
+  background-color: var(--bs-tertiary-bg);
+}
+
+/* Dropdown & Modal Polish */
+.dropdown-toggle.no-caret::after {
+  display: none !important;
+}
+
+.dropdown-menu {
+  border-radius: var(--bs-border-radius);
+  border: 1px solid var(--bs-border-color);
+  box-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.15);
+  padding: 0.35rem;
+}
+
+.dropdown-item {
+  border-radius: var(--bs-border-radius-sm);
+  font-size: 0.875rem;
+  padding: 0.45rem 0.75rem;
+}
+
+.modal-content {
+  border-radius: var(--bs-border-radius-xl);
+  border: 1px solid var(--bs-border-color);
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.25);
+}
+
+.nav-tabs .nav-link {
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--bs-secondary-color);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.nav-tabs .nav-link.active {
+  color: var(--bs-primary);
+  border-bottom-color: var(--bs-primary);
+  background: transparent;
+}
+
+a {
+  text-decoration: none;
+}

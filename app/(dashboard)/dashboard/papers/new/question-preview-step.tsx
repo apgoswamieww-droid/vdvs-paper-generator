@@ -534,14 +534,16 @@ export function QuestionPreviewStep({
           </div>
 
           {/* Search Input */}
-          <div className="relative min-w-[160px]">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <div className="input-group input-group-sm" style={{ minWidth: 180, maxWidth: 240 }}>
+            <span className="input-group-text bg-body border-end-0 text-body-secondary">
+              <Search size={14} />
+            </span>
             <Input
               type="text"
               placeholder="Search in questions..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-8 pl-8 text-xs rounded-lg"
+              className="form-control-sm border-start-0 ps-1"
             />
           </div>
         </div>

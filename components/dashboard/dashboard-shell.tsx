@@ -41,7 +41,7 @@ export function DashboardShell({
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-vh-100 bg-body-tertiary">
       <DashboardSidebar
         brand={brand}
         collapsed={collapsed}
@@ -52,13 +52,15 @@ export function DashboardShell({
       <div
         data-collapsed={collapsed ? "true" : "false"}
         className={cn(
-          "flex flex-1 flex-col transition-all duration-200",
+          "d-flex flex-column flex-grow-1 min-vh-100 transition-all duration-200",
           collapsed ? COLLAPSED : EXPANDED
         )}
       >
         <DashboardHeader avatarUrl={avatarUrl} />
 
-        <main className="flex-1 overflow-auto p-4 lg:p-6">{children}</main>
+        <main className="flex-grow-1 overflow-auto p-3 p-lg-4">
+          <div className="container-fluid px-0">{children}</div>
+        </main>
       </div>
     </div>
   );

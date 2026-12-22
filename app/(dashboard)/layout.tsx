@@ -38,16 +38,23 @@ export default async function DashboardLayout({
     avatarUrl = me?.avatarUrl ?? null;
     if (me?.school) {
       const wl = parseWhiteLabelConfig(me.school.whiteLabelConfig);
-      if (wl.enabled) {
-        brand = {
-          brandName: wl.brandName || me.school.name,
-          logoUrl: wl.logoUrl || me.school.logoUrl || undefined,
-          darkLogoUrl: wl.darkLogoUrl || undefined,
-          primaryColor: wl.primaryColor,
-          secondaryColor: wl.secondaryColor,
-          hidePlatformBranding: wl.hidePlatformBranding,
-        };
-      }
+      brand = {
+        brandName: (wl.enabled ? wl.brandName : undefined) || "VDVS Admin",
+        logoUrl:
+          (wl.enabled ? wl.logoUrl : undefined) ||
+          me.school.logoUrl ||
+          me.avatarUrl ||
+          "/icons/icon-192.png",
+        darkLogoUrl: wl.enabled ? wl.darkLogoUrl || undefined : undefined,
+        primaryColor: wl.enabled ? wl.primaryColor : undefined,
+        secondaryColor: wl.enabled ? wl.secondaryColor : undefined,
+        hidePlatformBranding: wl.enabled ? wl.hidePlatformBranding : undefined,
+      };
+    } else {
+      brand = {
+        brandName: "VDVS Admin",
+        logoUrl: avatarUrl || "/icons/icon-192.png",
+      };
     }
   }
 

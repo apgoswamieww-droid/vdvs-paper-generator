@@ -59,7 +59,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Plus, Upload, Search, X, Pencil, Trash2, Eye, UserCheck, ChevronLeft, ChevronRight, List, Languages } from "lucide-react";
+import { Plus, Upload, Search, X, Pencil, Trash2, Eye, UserCheck, ChevronLeft, ChevronRight, List, Languages, Filter, HelpCircle } from "lucide-react";
 import { ImportDialog } from "./import/import-dialog";
 import { QuestionDetailDialog } from "./question-detail-dialog";
 
@@ -478,171 +478,214 @@ export function QuestionsClient({
   ], [router, isAdmin]);
 
   return (
-    <div className="space-y-4">
-      {/* ------- Toolbar ------- */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => router.push("/dashboard/questions/new")} className="gap-1.5">
-          <Plus className="h-4 w-4" />
-          Add Question
-        </Button>
-        <Button variant="outline" onClick={() => setImportOpen(true)} className="gap-1.5">
-          <Upload className="h-4 w-4" />
-          Import .docx
-        </Button>
-        <div className="ml-auto">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search text, tags, years, #ID..."
-              className="pl-9 w-64"
-            />
+    <div className="d-flex flex-column gap-4">
+      {/* ------- Header & Actions ------- */}
+      <div className="card p-4">
+        <div className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="saas-icon-box"
+              style={{ backgroundColor: "rgba(79, 70, 229, 0.12)", color: "#4f46e5" }}
+            >
+              <HelpCircle size={22} />
+            </div>
+            <div>
+              <h1 className="h4 fw-bold mb-1 text-body">Question Bank</h1>
+              <p className="small text-body-secondary mb-0">
+                Browse, filter, translate, and manage questions across your curriculum.
+              </p>
+            </div>
+          </div>
+
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <div className="input-group input-group-sm" style={{ width: 260 }}>
+              <span className="input-group-text bg-body border-end-0 text-body-secondary">
+                <Search size={14} />
+              </span>
+              <Input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search text, tags, years, #ID..."
+                className="form-control-sm border-start-0 ps-1"
+              />
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+              <Upload size={15} />
+              Import .docx
+            </Button>
+            <Button size="sm" onClick={() => router.push("/dashboard/questions/new")}>
+              <Plus size={15} />
+              Add Question
+            </Button>
           </div>
         </div>
       </div>
 
       {/* ------- Filters ------- */}
       <Card>
-        <CardContent className="p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <SelectFilter
-              placeholder="Medium"
-              value={(filters.medium as string) || null}
-              onChange={(v) =>
-                setFilter(
-                  "medium",
-                  (v ?? undefined) as Filters["medium"]
-                )
-              }
-              items={MEDIUMS.map((m) => ({
-                value: m,
-                label: MEDIUM_LABELS[m],
-              }))}
-            />
-            <SelectFilter
-              placeholder="Class"
-              value={classId || null}
-              onChange={(v) => {
-                setClassId(v ?? "");
-                applyFilters((f) => ({
-                  ...f,
-                  subjectId: "",
-                  chapterId: "",
-                  topicId: "",
-                  page: 1,
-                }));
-              }}
-              items={tree.map((c) => ({ value: c.id, label: nodeLabel(c) }))}
-            />
-            <SelectFilter
-              placeholder="Subject"
-              value={filters.subjectId || null}
-              onChange={(v) =>
-                applyFilters((f) => ({
-                  ...f,
-                  subjectId: v ?? "",
-                  chapterId: "",
-                  topicId: "",
-                  page: 1,
-                }))
-              }
-              items={subjects.map((s) => ({ value: s.id, label: taxLabel(s.name, s.questionCount) }))}
-              disabled={!classId}
-            />
-            <SelectFilter
-              placeholder="Chapter"
-              value={filters.chapterId || null}
-              onChange={(v) =>
-                applyFilters((f) => ({
-                  ...f,
-                  chapterId: v ?? "",
-                  topicId: "",
-                  page: 1,
-                }))
-              }
-              items={chapters.map((c) => ({ value: c.id, label: taxLabel(c.name, c.questionCount) }))}
-              disabled={!filters.subjectId}
-            />
-            <SelectFilter
-              placeholder="Topic"
-              value={filters.topicId || null}
-              onChange={(v) => setFilter("topicId", v ?? "")}
-              items={topics.map((t) => ({ value: t.id, label: taxLabel(t.name, t.questionCount) }))}
-              disabled={!filters.chapterId}
-            />
-            <div className="h-5 w-px bg-border mx-1" />
-            <SelectFilter
-              placeholder="Type"
-              value={(filters.questionType as string) || null}
-              onChange={(v) =>
-                setFilter(
-                  "questionType",
-                  (v ?? undefined) as Filters["questionType"]
-                )
-              }
-              items={QUESTION_TYPES.map((t) => ({
-                value: t,
-                label: TYPE_LABELS[t],
-              }))}
-            />
-            <SelectFilter
-              placeholder="Difficulty"
-              value={(filters.difficulty as string) || null}
-              onChange={(v) =>
-                setFilter(
-                  "difficulty",
-                  (v ?? undefined) as Filters["difficulty"]
-                )
-              }
-              items={DIFFICULTIES.map((d) => ({
-                value: d,
-                label: d[0] + d.slice(1).toLowerCase(),
-              }))}
-            />
-            <SelectFilter
-              placeholder="Bloom"
-              value={(filters.bloomLevel as string) || null}
-              onChange={(v) =>
-                setFilter(
-                  "bloomLevel",
-                  (v ?? undefined) as Filters["bloomLevel"]
-                )
-              }
-              items={BLOOM_LEVELS.map((b) => ({
-                value: b,
-                label: b[0] + b.slice(1).toLowerCase(),
-              }))}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={showAll}
-              className="gap-1 text-muted-foreground"
-            >
-              <List className="h-3.5 w-3.5" />
-              All
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={resetIdle}
-              className="gap-1 text-muted-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
-              Reset
-            </Button>
-            {isAdmin && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setBulkAssignOpen(true)}
-                className="gap-1 text-primary border-primary/20 hover:bg-primary/10 ml-auto"
-              >
-                <UserCheck className="h-3.5 w-3.5" />
-                Bulk Assign
+        <CardContent className="p-3 p-lg-4">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+            <div className="d-flex align-items-center gap-2 small fw-bold text-body">
+              <Filter size={15} className="text-primary" />
+              <span>Filter Questions</span>
+            </div>
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <Button size="sm" variant="outline" onClick={showAll}>
+                <List size={14} />
+                Show All
               </Button>
-            )}
+              <Button size="sm" variant="ghost" onClick={resetIdle} className="text-body-secondary">
+                <X size={14} />
+                Reset
+              </Button>
+              {isAdmin && (
+                <Button size="sm" variant="outline" onClick={() => setBulkAssignOpen(true)}>
+                  <UserCheck size={14} />
+                  Bulk Assign
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="row g-3">
+            <div className="col-6 col-md-4 col-xl">
+              <SelectFilter
+                label="Medium"
+                placeholder="All Mediums"
+                value={(filters.medium as string) || null}
+                onChange={(v) =>
+                  setFilter("medium", (v ?? undefined) as Filters["medium"])
+                }
+                items={MEDIUMS.map((m) => ({
+                  value: m,
+                  label: MEDIUM_LABELS[m],
+                }))}
+              />
+            </div>
+            <div className="col-6 col-md-4 col-xl">
+              <SelectFilter
+                label="Class"
+                placeholder="All Classes"
+                value={classId || null}
+                onChange={(v) => {
+                  setClassId(v ?? "");
+                  applyFilters((f) => ({
+                    ...f,
+                    subjectId: "",
+                    chapterId: "",
+                    topicId: "",
+                    page: 1,
+                  }));
+                }}
+                items={tree.map((c) => ({ value: c.id, label: nodeLabel(c) }))}
+              />
+            </div>
+            <div className="col-6 col-md-4 col-xl">
+              <SelectFilter
+                label="Subject"
+                placeholder="All Subjects"
+                value={filters.subjectId || null}
+                onChange={(v) =>
+                  applyFilters((f) => ({
+                    ...f,
+                    subjectId: v ?? "",
+                    chapterId: "",
+                    topicId: "",
+                    page: 1,
+                  }))
+                }
+                items={subjects.map((s) => ({
+                  value: s.id,
+                  label: taxLabel(s.name, s.questionCount),
+                }))}
+                disabled={!classId}
+              />
+            </div>
+            <div className="col-6 col-md-6 col-xl">
+              <SelectFilter
+                label="Chapter"
+                placeholder="All Chapters"
+                value={filters.chapterId || null}
+                onChange={(v) =>
+                  applyFilters((f) => ({
+                    ...f,
+                    chapterId: v ?? "",
+                    topicId: "",
+                    page: 1,
+                  }))
+                }
+                items={chapters.map((c) => ({
+                  value: c.id,
+                  label: taxLabel(c.name, c.questionCount),
+                }))}
+                disabled={!filters.subjectId}
+              />
+            </div>
+            <div className="col-12 col-md-6 col-xl">
+              <SelectFilter
+                label="Topic"
+                placeholder="All Topics"
+                value={filters.topicId || null}
+                onChange={(v) => setFilter("topicId", v ?? "")}
+                items={topics.map((t) => ({
+                  value: t.id,
+                  label: taxLabel(t.name, t.questionCount),
+                }))}
+                disabled={!filters.chapterId}
+              />
+            </div>
+
+            <div className="col-6 col-md-4">
+              <SelectFilter
+                label="Question Type"
+                placeholder="All Types"
+                value={(filters.questionType as string) || null}
+                onChange={(v) =>
+                  setFilter(
+                    "questionType",
+                    (v ?? undefined) as Filters["questionType"]
+                  )
+                }
+                items={QUESTION_TYPES.map((t) => ({
+                  value: t,
+                  label: TYPE_LABELS[t],
+                }))}
+              />
+            </div>
+            <div className="col-6 col-md-4">
+              <SelectFilter
+                label="Difficulty"
+                placeholder="All Difficulties"
+                value={(filters.difficulty as string) || null}
+                onChange={(v) =>
+                  setFilter(
+                    "difficulty",
+                    (v ?? undefined) as Filters["difficulty"]
+                  )
+                }
+                items={DIFFICULTIES.map((d) => ({
+                  value: d,
+                  label: d[0] + d.slice(1).toLowerCase(),
+                }))}
+              />
+            </div>
+            <div className="col-12 col-md-4">
+              <SelectFilter
+                label="Bloom Level"
+                placeholder="All Bloom Levels"
+                value={(filters.bloomLevel as string) || null}
+                onChange={(v) =>
+                  setFilter(
+                    "bloomLevel",
+                    (v ?? undefined) as Filters["bloomLevel"]
+                  )
+                }
+                items={BLOOM_LEVELS.map((b) => ({
+                  value: b,
+                  label: b[0] + b.slice(1).toLowerCase(),
+                }))}
+              />
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -828,12 +871,14 @@ export function QuestionsClient({
 // ------------------------------------------------------------
 
 function SelectFilter({
+  label,
   placeholder,
   value,
   onChange,
   items,
   disabled,
 }: {
+  label?: string;
   placeholder: string;
   value: string | null;
   onChange: (v: string | null) => void;
@@ -841,22 +886,32 @@ function SelectFilter({
   disabled?: boolean;
 }) {
   return (
-    <Select
-      items={items}
-      value={value}
-      onValueChange={(v) => onChange(typeof v === "string" ? v : null)}
-      disabled={disabled}
-    >
-      <SelectTrigger className="min-w-32" size="sm">
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((it) => (
-          <SelectItem key={it.value} value={it.value}>
-            {it.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <div className="d-flex flex-column gap-1">
+      {label && (
+        <span
+          className="fw-bold text-uppercase text-body-secondary"
+          style={{ fontSize: "0.68rem", letterSpacing: "0.04em" }}
+        >
+          {label}
+        </span>
+      )}
+      <Select
+        items={items}
+        value={value}
+        onValueChange={(v) => onChange(typeof v === "string" ? v : null)}
+        disabled={disabled}
+      >
+        <SelectTrigger className="w-100" size="sm">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((it) => (
+            <SelectItem key={it.value} value={it.value}>
+              {it.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

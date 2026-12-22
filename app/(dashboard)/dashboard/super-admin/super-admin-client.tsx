@@ -590,109 +590,124 @@ export function SuperAdminClient({
   ], [isPending, isSeeding]);
 
   return (
-    <div className="space-y-8">
+    <div className="d-flex flex-column gap-4">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-[Rasa] text-3xl font-bold tracking-tight">Platform Control</h1>
-          <p className="font-[Nunito] mt-1 text-sm text-muted-foreground">
-            Manage every school tenant on the SaaS platform.
-          </p>
+      <div className="saas-hero-banner p-4">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="saas-icon-box"
+              style={{ backgroundColor: "rgba(255, 255, 255, 0.14)", color: "#ffffff" }}
+            >
+              <ShieldCheck size={22} />
+            </div>
+            <div>
+              <h1 className="h4 fw-bold mb-1 text-white">Platform Control</h1>
+              <p className="small text-white text-opacity-75 mb-0">
+                Manage every school tenant, SaaS plan, white-labeling, and analytics.
+              </p>
+            </div>
+          </div>
+          <Button
+            className="btn-light text-primary fw-bold shadow-sm"
+            onClick={() => {
+              setCredentials(null);
+              setOpen(true);
+            }}
+          >
+            <Plus size={16} />
+            Onboard New School
+          </Button>
         </div>
-        <Button
-          className="gap-2 font-[Nunito]"
-          onClick={() => {
-            setCredentials(null);
-            setOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          Onboard New School
-        </Button>
       </div>
 
       {/* Analytics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="row g-3">
         {cards.map((stat) => (
-          <Card key={stat.label} className="relative overflow-hidden border-border/50">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-[Nunito] text-xs font-medium text-muted-foreground">{stat.label}</p>
-                  <p className="font-[Rasa] mt-1.5 text-2xl font-bold tracking-tight">{stat.value}</p>
+          <div key={stat.label} className="col-12 col-sm-6 col-lg-4 col-xl-2">
+            <Card className="saas-stat-card h-100">
+              <CardContent className="p-3">
+                <div className="d-flex align-items-start justify-content-between gap-2">
+                  <div>
+                    <p className="small fw-semibold text-body-secondary mb-1">{stat.label}</p>
+                    <p className="h4 fw-bold mb-0 text-body">{stat.value}</p>
+                  </div>
+                  <div
+                    className={`d-inline-flex align-items-center justify-content-center rounded-2 flex-shrink-0 ${stat.bg}`}
+                    style={{ width: 34, height: 34 }}
+                  >
+                    <stat.icon size={17} className={stat.color} />
+                  </div>
                 </div>
-                <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${stat.bg}`}>
-                  <stat.icon className={`h-4.5 w-4.5 ${stat.color}`} />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </div>
         ))}
       </div>
 
       {/* Platform Navigation Tabs */}
-      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-muted/50 border border-border/60 max-w-fit overflow-x-auto">
-        <button
-          type="button"
-          onClick={() => setActiveTab("schools")}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all select-none ${
-            activeTab === "schools"
-              ? "bg-background text-foreground shadow-xs border border-border/50"
-              : "text-muted-foreground hover:text-foreground hover:bg-background/50"
-          }`}
-        >
-          <Building2 className="w-4 h-4 text-primary" />
-          <span>Tenants & Onboarding</span>
-          <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-muted font-mono">
-            {schools.length}
-          </span>
-        </button>
+      <ul className="nav nav-pills bg-body-tertiary p-1 rounded-3 border gap-1 d-inline-flex flex-wrap">
+        <li className="nav-item">
+          <button
+            type="button"
+            onClick={() => setActiveTab("schools")}
+            className={`nav-link d-inline-flex align-items-center gap-2 py-2 px-3 small fw-semibold ${
+              activeTab === "schools" ? "active" : "text-body-secondary"
+            }`}
+          >
+            <Building2 size={15} />
+            <span>Tenants &amp; Onboarding</span>
+            <span className="badge rounded-pill bg-white bg-opacity-25 text-reset">
+              {schools.length}
+            </span>
+          </button>
+        </li>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("plans")}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all select-none ${
-            activeTab === "plans"
-              ? "bg-background text-foreground shadow-xs border border-border/50"
-              : "text-muted-foreground hover:text-foreground hover:bg-background/50"
-          }`}
-        >
-          <CreditCard className="w-4 h-4 text-blue-500" />
-          <span>SaaS Plans & Modules</span>
-          <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold">
-            4 Tiers
-          </span>
-        </button>
+        <li className="nav-item">
+          <button
+            type="button"
+            onClick={() => setActiveTab("plans")}
+            className={`nav-link d-inline-flex align-items-center gap-2 py-2 px-3 small fw-semibold ${
+              activeTab === "plans" ? "active" : "text-body-secondary"
+            }`}
+          >
+            <CreditCard size={15} />
+            <span>SaaS Plans &amp; Modules</span>
+            <span className="badge rounded-pill bg-info-subtle text-info-emphasis">
+              4 Tiers
+            </span>
+          </button>
+        </li>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("whitelabel")}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all select-none ${
-            activeTab === "whitelabel"
-              ? "bg-background text-foreground shadow-xs border border-border/50"
-              : "text-muted-foreground hover:text-foreground hover:bg-background/50"
-          }`}
-        >
-          <Palette className="w-4 h-4 text-purple-500" />
-          <span>Institutional White-Labeling</span>
-        </button>
+        <li className="nav-item">
+          <button
+            type="button"
+            onClick={() => setActiveTab("whitelabel")}
+            className={`nav-link d-inline-flex align-items-center gap-2 py-2 px-3 small fw-semibold ${
+              activeTab === "whitelabel" ? "active" : "text-body-secondary"
+            }`}
+          >
+            <Palette size={15} />
+            <span>Institutional White-Labeling</span>
+          </button>
+        </li>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab("reports")}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all select-none ${
-            activeTab === "reports"
-              ? "bg-background text-foreground shadow-xs border border-border/50"
-              : "text-muted-foreground hover:text-foreground hover:bg-background/50"
-          }`}
-        >
-          <BarChart3 className="w-4 h-4 text-emerald-500" />
-          <span>Reports & Analytics</span>
-          <span className="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
-            Excel & PDF
-          </span>
-        </button>
-      </div>
+        <li className="nav-item">
+          <button
+            type="button"
+            onClick={() => setActiveTab("reports")}
+            className={`nav-link d-inline-flex align-items-center gap-2 py-2 px-3 small fw-semibold ${
+              activeTab === "reports" ? "active" : "text-body-secondary"
+            }`}
+          >
+            <BarChart3 size={15} />
+            <span>Reports &amp; Analytics</span>
+            <span className="badge rounded-pill bg-success-subtle text-success-emphasis">
+              Excel &amp; PDF
+            </span>
+          </button>
+        </li>
+      </ul>
 
       {/* Schools table */}
       {activeTab === "schools" && (

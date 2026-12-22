@@ -398,64 +398,101 @@ export function TeachersClient({
       </Dialog>
 
       {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Faculty & Teachers</h1>
-            <Badge variant="secondary" className="font-semibold text-xs">
-              {totalCount} Total
-            </Badge>
+      <div className="card p-4 mb-4">
+        <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="saas-icon-box"
+              style={{ backgroundColor: "rgba(79, 70, 229, 0.12)", color: "#4f46e5" }}
+            >
+              <Users size={22} />
+            </div>
+            <div>
+              <div className="d-flex align-items-center gap-2">
+                <h1 className="h4 fw-bold mb-0 text-body">Faculty &amp; Teachers</h1>
+                <Badge variant="secondary" className="fw-semibold">
+                  {totalCount} Total
+                </Badge>
+              </div>
+              <p className="small text-body-secondary mb-0 mt-1">
+                Manage teacher profiles, designations, assigned curriculum subjects, and system roles.
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Manage teacher profiles, designations, assigned curriculum subjects, and system roles.
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2.5">
-          <Link
-            href="/dashboard/admin/teachers/new"
-            className={cn(buttonVariants({ variant: "default" }), "flex items-center gap-2")}
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Teacher</span>
-          </Link>
+          <div className="d-flex align-items-center gap-2">
+            <Link
+              href="/dashboard/admin/teachers/new"
+              className={cn(buttonVariants({ variant: "default" }))}
+            >
+              <Plus size={16} />
+              <span>Add Teacher</span>
+            </Link>
+          </div>
         </div>
       </div>
 
       {/* Highlights */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="bg-card/50">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Total Faculty</CardTitle>
-            <Users className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalCount}</div>
-            <p className="text-xs text-muted-foreground mt-1">Teaching and academic staff</p>
-          </CardContent>
-        </Card>
+      <div className="row g-3 g-lg-4 mb-4">
+        <div className="col-12 col-md-4">
+          <Card className="saas-stat-card h-100">
+            <CardContent className="p-4">
+              <div className="d-flex align-items-start justify-content-between gap-3">
+                <div>
+                  <p className="small fw-semibold text-body-secondary mb-1">Total Faculty</p>
+                  <h2 className="display-6 fw-bold mb-1 text-body">{totalCount}</h2>
+                  <span className="small text-body-secondary">Teaching and academic staff</span>
+                </div>
+                <div
+                  className="saas-icon-box"
+                  style={{ backgroundColor: "rgba(79, 70, 229, 0.12)", color: "#4f46e5" }}
+                >
+                  <Users size={22} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card className="bg-card/50">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Active Staff</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{activeCount}</div>
-            <p className="text-xs text-muted-foreground mt-1">Full access to question authoring</p>
-          </CardContent>
-        </Card>
+        <div className="col-12 col-md-4">
+          <Card className="saas-stat-card h-100">
+            <CardContent className="p-4">
+              <div className="d-flex align-items-start justify-content-between gap-3">
+                <div>
+                  <p className="small fw-semibold text-body-secondary mb-1">Active Staff</p>
+                  <h2 className="display-6 fw-bold mb-1 text-success">{activeCount}</h2>
+                  <span className="small text-body-secondary">Full access to authoring</span>
+                </div>
+                <div
+                  className="saas-icon-box"
+                  style={{ backgroundColor: "rgba(16, 185, 129, 0.12)", color: "#10b981" }}
+                >
+                  <CheckCircle2 size={22} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card className="bg-card/50">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Inactive / Suspended</CardTitle>
-            <XCircle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-muted-foreground">{inactiveCount}</div>
-            <p className="text-xs text-muted-foreground mt-1">Portal login restricted</p>
-          </CardContent>
-        </Card>
+        <div className="col-12 col-md-4">
+          <Card className="saas-stat-card h-100">
+            <CardContent className="p-4">
+              <div className="d-flex align-items-start justify-content-between gap-3">
+                <div>
+                  <p className="small fw-semibold text-body-secondary mb-1">Inactive / Suspended</p>
+                  <h2 className="display-6 fw-bold mb-1 text-body-secondary">{inactiveCount}</h2>
+                  <span className="small text-body-secondary">Portal login restricted</span>
+                </div>
+                <div
+                  className="saas-icon-box"
+                  style={{ backgroundColor: "rgba(239, 68, 68, 0.10)", color: "#ef4444" }}
+                >
+                  <XCircle size={22} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* Data Table */}

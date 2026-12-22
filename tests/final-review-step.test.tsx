@@ -151,7 +151,7 @@ describe("Step 5 - FinalReviewStep (Save Paper & Next Options)", () => {
     const nextBtn = el.querySelector("#next-step-btn");
     expect(savePaperBtn).not.toBeNull();
     expect(nextBtn).not.toBeNull();
-    expect(savePaperBtn?.textContent).toContain("Save Paper");
+    expect(savePaperBtn?.textContent).toContain("Save as Draft");
     expect(nextBtn?.textContent).toContain("Next");
   });
 

@@ -19,6 +19,7 @@ import {
   PenLine,
   Building2,
   ClipboardCheck,
+  ArrowUpRight,
 } from "lucide-react";
 import { requireSession } from "@/lib/session";
 import { formatDateISO } from "@/lib/utils";
@@ -29,13 +30,13 @@ export const metadata: Metadata = {
   description: "School overview — staff, papers, question bank and analytics.",
 };
 
-const STATUS_BADGE: Record<string, string> = {
-  DRAFT: "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30",
-  PUBLISHED: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
-  ARCHIVED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-500/30",
-  SCHEDULED: "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30",
-  ACTIVE: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
-  CLOSED: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-400 border-zinc-500/30",
+const STATUS_BADGE_CLASS: Record<string, string> = {
+  DRAFT: "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+  PUBLISHED: "bg-success-subtle text-success-emphasis border border-success-subtle",
+  ARCHIVED: "bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle",
+  SCHEDULED: "bg-info-subtle text-info-emphasis border border-info-subtle",
+  ACTIVE: "bg-success-subtle text-success-emphasis border border-success-subtle",
+  CLOSED: "bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle",
 };
 
 const PAPER_STATUS_LABELS: Record<string, string> = {
@@ -47,8 +48,6 @@ const PAPER_STATUS_LABELS: Record<string, string> = {
 export default async function DashboardPage() {
   const session = await requireSession();
 
-  // This is the SCHOOL_ADMIN home. Teachers, students and the platform
-  // owner have their own portals — send them there.
   if (session.role !== "SCHOOL_ADMIN") {
     if (session.role === "TEACHER") redirect("/dashboard/teacher");
     if (session.role === "STUDENT") redirect("/dashboard/student");
@@ -66,419 +65,509 @@ export default async function DashboardPage() {
 
   const stats = [
     {
-      label: "Teachers",
+      label: "Total Teachers",
       value: data.stats.teachers,
+      sub: "Active faculty",
       icon: Users,
-      href: "/dashboard/admin/users",
-      color: "text-secondary",
-      bg: "bg-secondary/10",
+      href: "/dashboard/admin/teachers",
+      iconBg: "rgba(79, 70, 229, 0.12)",
+      iconColor: "#4f46e5",
     },
     {
-      label: "Students",
+      label: "Total Students",
       value: data.stats.students,
+      sub: "Enrolled learners",
       icon: GraduationCap,
-      href: "/dashboard/admin/users",
-      color: "text-emerald-600 dark:text-emerald-400",
-      bg: "bg-emerald-500/10",
+      href: "/dashboard/admin/students",
+      iconBg: "rgba(16, 185, 129, 0.12)",
+      iconColor: "#10b981",
     },
     {
-      label: "Papers",
+      label: "Exam Papers",
       value: data.stats.papers,
+      sub: "Created assessments",
       icon: FileText,
       href: "/dashboard/papers",
-      color: "text-amber-600 dark:text-amber-400",
-      bg: "bg-amber-500/10",
+      iconBg: "rgba(245, 158, 11, 0.14)",
+      iconColor: "#d97706",
     },
     {
       label: "Question Bank",
       value: data.stats.questions,
+      sub: "Verified items",
       icon: HelpCircle,
       href: "/dashboard/questions",
-      color: "text-violet-600 dark:text-violet-400",
-      bg: "bg-violet-500/10",
+      iconBg: "rgba(14, 165, 233, 0.12)",
+      iconColor: "#0284c7",
     },
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Welcome */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="font-[Rasa] text-3xl font-bold tracking-tight">
+    <div className="d-flex flex-column gap-4">
+      {/* Executive Welcome Hero */}
+      <div className="saas-hero-banner p-4 p-lg-5">
+        <div className="row align-items-center g-3">
+          <div className="col-12 col-lg-8">
+            <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <span className="badge rounded-pill bg-white bg-opacity-10 text-white border border-white border-opacity-25 px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1">
+                <Building2 size={13} />
+                {data.planTier} Plan
+              </span>
+              <span className="small text-white text-opacity-75">
+                {data.schoolName}
+              </span>
+            </div>
+            <h1 className="h2 fw-bold mb-1 text-white">
               {greeting}, {data.adminName}
             </h1>
-            <Badge variant="outline" className="gap-1 text-[10px] uppercase">
-              <Building2 className="h-3 w-3" />
-              {data.planTier}
-            </Badge>
+            <p className="mb-0 text-white text-opacity-75 small">
+              Managing {data.classCount} classes &middot; {data.subjectCount} subjects &middot;{" "}
+              {data.activeAssignments} active exam{data.activeAssignments === 1 ? "" : "s"}
+            </p>
           </div>
-          <p className="font-[Nunito] mt-1 text-sm text-muted-foreground">
-            {data.schoolName} · {data.classCount} classes · {data.subjectCount} subjects
-          </p>
-        </div>
-        <div className="flex gap-2">
-          {/* AI Generator option hidden as requested:
-          <Link href="/dashboard/admin/ai-generator">
-            <Button variant="outline" className="gap-2">
-              <Sparkles className="h-4 w-4" />
-              AI Generator
-            </Button>
-          </Link>
-          */}
-          <Link href="/dashboard/papers/new">
-            <Button className="gap-2">
-              <Plus className="h-4 w-4" />
-              Create Paper
-            </Button>
-          </Link>
+          <div className="col-12 col-lg-4 d-flex justify-content-lg-end align-items-center gap-2 flex-wrap">
+            <Link
+              href="/dashboard/questions"
+              className="btn btn-outline-light btn-sm px-3 py-2 fw-semibold"
+            >
+              <HelpCircle size={16} />
+              <span>Question Bank</span>
+            </Link>
+            <Link
+              href="/dashboard/papers/new"
+              className="btn btn-light btn-sm px-3 py-2 fw-bold shadow-sm"
+              style={{ color: "#4f46e5" }}
+            >
+              <Plus size={16} />
+              <span>Create Paper</span>
+            </Link>
+          </div>
         </div>
       </div>
 
-      {/* Stats grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* KPI Stat Cards */}
+      <div className="row g-3 g-lg-4">
         {stats.map((s) => (
-          <Link key={s.label} href={s.href}>
-            <Card className="border-border/50 transition-colors hover:border-border">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-[Nunito] text-sm font-medium text-muted-foreground">{s.label}</p>
-                    <p className="font-[Rasa] mt-2 text-3xl font-bold tracking-tight">{s.value}</p>
+          <div key={s.label} className="col-12 col-sm-6 col-xl-3">
+            <Link href={s.href} className="d-block h-100 text-decoration-none">
+              <Card className="saas-stat-card h-100">
+                <CardContent className="p-4">
+                  <div className="d-flex align-items-start justify-content-between gap-3">
+                    <div>
+                      <p className="small fw-semibold text-body-secondary mb-1">{s.label}</p>
+                      <h2 className="display-6 fw-bold mb-1 text-body">{s.value}</h2>
+                      <span className="small text-body-secondary d-inline-flex align-items-center gap-1">
+                        {s.sub} <ArrowUpRight size={13} />
+                      </span>
+                    </div>
+                    <div
+                      className="saas-icon-box"
+                      style={{ backgroundColor: s.iconBg, color: s.iconColor }}
+                    >
+                      <s.icon size={22} />
+                    </div>
                   </div>
-                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${s.bg}`}>
-                    <s.icon className={`h-5 w-5 ${s.color}`} />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </Link>
+                </CardContent>
+              </Card>
+            </Link>
+          </div>
         ))}
       </div>
 
-      {/* Analytics row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* Sign-up trend */}
-        <Card className="border-border/50 lg:col-span-2">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-[Rasa] flex items-center gap-2 text-lg font-semibold">
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-              New Teachers &amp; Students — last 6 months
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex h-44 items-end gap-4">
-              {data.growth.map((g) => {
-                const total = g.teachers + g.students;
-                const teacherH = Math.round((g.teachers / maxGrowth) * 100);
-                const studentH = Math.round((g.students / maxGrowth) * 100);
-                return (
-                  <div key={g.label} className="flex flex-1 flex-col items-center gap-2">
-                    <span className="text-xs font-semibold text-muted-foreground">{total || ""}</span>
-                    <div className="flex h-full w-full max-w-14 items-end justify-center gap-1">
-                      <div
-                        className="w-1/2 rounded-t bg-secondary transition-all"
-                        style={{ height: `${g.teachers ? Math.max(4, teacherH) : 0}%` }}
-                        title={`${g.teachers} teachers`}
-                      />
-                      <div
-                        className="w-1/2 rounded-t bg-emerald-500/70 transition-all"
-                        style={{ height: `${g.students ? Math.max(4, studentH) : 0}%` }}
-                        title={`${g.students} students`}
-                      />
-                    </div>
-                    <span className="text-[11px] text-muted-foreground">{g.label}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-secondary" /> Teachers
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500/70" /> Students
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Paper status mix */}
-        <Card className="border-border/50">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-[Rasa] flex items-center gap-2 text-lg font-semibold">
-              <FileText className="h-4 w-4 text-muted-foreground" />
-              Papers by Status
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {data.paperStatus.every((s) => s.count === 0) ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">No papers yet.</p>
-            ) : (
-              data.paperStatus.map((s) => {
-                const pct = Math.round((s.count / totalPapers) * 100);
-                const bar =
-                  s.status === "PUBLISHED"
-                    ? "bg-emerald-500"
-                    : s.status === "DRAFT"
-                      ? "bg-amber-500"
-                      : "bg-zinc-500";
-                return (
-                  <div key={s.status}>
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">{PAPER_STATUS_LABELS[s.status]}</span>
-                      <span className="font-medium">
-                        {s.count} · {pct}%
+      {/* Primary Analytics Row */}
+      <div className="row g-3 g-lg-4">
+        <div className="col-12 col-lg-8">
+          <Card className="h-100">
+            <CardHeader className="d-flex flex-row align-items-center justify-content-between px-4 pt-4 pb-2">
+              <div>
+                <CardTitle className="d-flex align-items-center gap-2">
+                  <TrendingUp size={18} className="text-primary" />
+                  Onboarding Trend
+                </CardTitle>
+                <p className="small text-body-secondary mb-0">
+                  New teachers &amp; students over the last 6 months
+                </p>
+              </div>
+              <div className="d-flex align-items-center gap-3 small text-body-secondary">
+                <span className="d-inline-flex align-items-center gap-1">
+                  <span
+                    className="rounded-1 d-inline-block"
+                    style={{ width: 10, height: 10, backgroundColor: "#4f46e5" }}
+                  />
+                  Teachers
+                </span>
+                <span className="d-inline-flex align-items-center gap-1">
+                  <span
+                    className="rounded-1 d-inline-block"
+                    style={{ width: 10, height: 10, backgroundColor: "#10b981" }}
+                  />
+                  Students
+                </span>
+              </div>
+            </CardHeader>
+            <CardContent className="px-4 pb-4 pt-3">
+              <div className="d-flex align-items-end gap-3" style={{ height: 190 }}>
+                {data.growth.map((g) => {
+                  const total = g.teachers + g.students;
+                  const teacherH = Math.round((g.teachers / maxGrowth) * 100);
+                  const studentH = Math.round((g.students / maxGrowth) * 100);
+                  return (
+                    <div
+                      key={g.label}
+                      className="flex-grow-1 d-flex flex-column align-items-center gap-2 h-100 justify-content-end"
+                    >
+                      <span className="small fw-semibold text-body-secondary">
+                        {total || ""}
                       </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted/40">
-                      <div className={`h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })
-            )}
-            <div className="border-t border-border/60 pt-3 text-xs text-muted-foreground">
-              {data.assignmentCount} assignment{data.assignmentCount === 1 ? "" : "s"} total ·{" "}
-              <span className="font-medium text-foreground">{data.activeAssignments}</span> active now
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Second analytics row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* AI pipeline */}
-        <Card className="border-border/50">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-[Rasa] flex items-center gap-2 text-lg font-semibold">
-              <Sparkles className="h-4 w-4 text-muted-foreground" />
-              AI Question Pipeline
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {aiTotal === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                No AI-generated questions yet.
-              </p>
-            ) : (
-              <>
-                <div className="flex items-baseline gap-2">
-                  <span className="font-[Rasa] text-3xl font-bold text-amber-600 dark:text-amber-400">
-                    {data.pendingAiQuestions}
-                  </span>
-                  <span className="text-sm text-muted-foreground">awaiting teacher review</span>
-                </div>
-                <div className="flex gap-4 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ClipboardCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    {data.aiApprovedTotal} approved
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-rose-500 dark:bg-rose-400" />
-                    {data.aiRejectedTotal} rejected
-                  </span>
-                </div>
-              </>
-            )}
-            {/* AI Generator link hidden as requested:
-            <Link
-              href="/dashboard/admin/ai-generator"
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-            >
-              Open AI generator <ArrowRight className="h-3 w-3" />
-            </Link>
-            */}
-          </CardContent>
-        </Card>
-
-        {/* Top subject banks */}
-        <Card className="border-border/50">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-[Rasa] flex items-center gap-2 text-lg font-semibold">
-              <Layers className="h-4 w-4 text-muted-foreground" />
-              Biggest Subject Banks
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data.subjects.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                No questions in the bank yet.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {data.subjects.map((s, i) => (
-                  <div key={s.id} className="flex items-center gap-3">
-                    <span className="font-[Rasa] w-5 text-sm font-bold text-muted-foreground">
-                      {i + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2 text-sm">
-                        <span className="truncate">{s.name}</span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {s.questionCount} Qs
-                        </span>
-                      </div>
-                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted/40">
+                      <div
+                        className="d-flex align-items-end justify-content-center gap-1 w-100 h-100"
+                        style={{ maxWidth: 52 }}
+                      >
                         <div
-                          className="h-full rounded-full bg-secondary"
+                          className="w-50 rounded-top"
                           style={{
-                            width: `${Math.max(6, Math.round((s.questionCount / (data.subjects[0]?.questionCount || 1)) * 100))}%`,
+                            height: `${g.teachers ? Math.max(6, teacherH) : 0}%`,
+                            backgroundColor: "#4f46e5",
+                            transition: "height 0.3s ease",
                           }}
+                          title={`${g.teachers} teachers`}
+                        />
+                        <div
+                          className="w-50 rounded-top"
+                          style={{
+                            height: `${g.students ? Math.max(6, studentH) : 0}%`,
+                            backgroundColor: "#10b981",
+                            transition: "height 0.3s ease",
+                          }}
+                          title={`${g.students} students`}
                         />
                       </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Grading health */}
-        <Card className="border-border/50">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-[Rasa] flex items-center gap-2 text-lg font-semibold">
-              <PenLine className="h-4 w-4 text-muted-foreground" />
-              Grading Health
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-baseline gap-2">
-              <span className="font-[Rasa] text-3xl font-bold">
-                {data.averagePercent !== null ? `${data.averagePercent}%` : "—"}
-              </span>
-              <span className="text-sm text-muted-foreground">school average score</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {data.gradedSubmissions > 0
-                ? `From ${data.gradedSubmissions} graded submission${data.gradedSubmissions === 1 ? "" : "s"} across all assignments.`
-                : "No graded submissions yet."}
-            </p>
-            <div className="flex gap-2">
-              <Link href="/dashboard/teacher/assignments">
-                <Button variant="outline" size="sm" className="gap-2">
-                  <ClipboardList className="h-3.5 w-3.5" />
-                  Assignments
-                </Button>
-              </Link>
-              <Link href="/dashboard/admin/users">
-                <Button variant="outline" size="sm" className="gap-2">
-                  <Users className="h-3.5 w-3.5" />
-                  Staff
-                </Button>
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Lists row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Recent assignments */}
-        <Card className="border-border/50">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-[Rasa] text-lg font-semibold">Recent Assignments</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data.assignments.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                No assignments created yet.
-              </p>
-            ) : (
-              <div className="divide-y divide-border/60">
-                {data.assignments.map((a) => {
-                  const pct =
-                    a.totalSubmissions > 0
-                      ? Math.round((a.submittedCount / a.totalSubmissions) * 100)
-                      : 0;
-                  return (
-                    <div key={a.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium">{a.title}</span>
-                          <Badge
-                            variant="outline"
-                            className={`shrink-0 text-[10px] ${STATUS_BADGE[a.status] ?? ""}`}
-                          >
-                            {a.status}
-                          </Badge>
-                        </div>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {a.className} · {a.paperTitle}
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-sm font-semibold">{pct}%</p>
-                        <p className="text-[10px] text-muted-foreground">submitted</p>
-                      </div>
+                      <span className="small text-body-secondary">{g.label}</span>
                     </div>
                   );
                 })}
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
 
-        {/* Recent papers */}
-        <Card className="border-border/50">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-[Rasa] text-lg font-semibold">Recent Papers</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {data.recentPapers.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                No papers yet — create the first one.
+        <div className="col-12 col-lg-4">
+          <Card className="h-100">
+            <CardHeader className="px-4 pt-4 pb-2">
+              <CardTitle className="d-flex align-items-center gap-2">
+                <FileText size={18} className="text-primary" />
+                Papers by Status
+              </CardTitle>
+              <p className="small text-body-secondary mb-0">
+                Distribution across workflow stages
               </p>
-            ) : (
-              <div className="divide-y divide-border/60">
-                {data.recentPapers.map((p) => (
-                  <Link key={p.id} href={`/dashboard/papers/${p.id}`} className="block">
-                    <div className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium">{p.title}</span>
+            </CardHeader>
+            <CardContent className="px-4 pb-4 pt-3 d-flex flex-column gap-3">
+              {data.paperStatus.every((s) => s.count === 0) ? (
+                <p className="py-4 text-center small text-body-secondary mb-0">
+                  No papers created yet.
+                </p>
+              ) : (
+                data.paperStatus.map((s) => {
+                  const pct = Math.round((s.count / totalPapers) * 100);
+                  const barClass =
+                    s.status === "PUBLISHED"
+                      ? "bg-success"
+                      : s.status === "DRAFT"
+                        ? "bg-warning"
+                        : "bg-secondary";
+                  return (
+                    <div key={s.status}>
+                      <div className="d-flex justify-content-between small mb-1">
+                        <span className="fw-medium text-body-secondary">
+                          {PAPER_STATUS_LABELS[s.status]}
+                        </span>
+                        <span className="fw-semibold text-body">
+                          {s.count} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="progress" style={{ height: 8 }}>
+                        <div
+                          className={`progress-bar ${barClass}`}
+                          role="progressbar"
+                          style={{ width: `${pct}%` }}
+                          aria-valuenow={pct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              <div className="mt-auto pt-3 border-top d-flex justify-content-between align-items-center small text-body-secondary">
+                <span>Total assignments</span>
+                <span className="fw-semibold text-body">
+                  {data.assignmentCount} ({data.activeAssignments} active)
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Secondary Metrics Row */}
+      <div className="row g-3 g-lg-4">
+        <div className="col-12 col-lg-4">
+          <Card className="h-100">
+            <CardHeader className="px-4 pt-4 pb-2">
+              <CardTitle className="d-flex align-items-center gap-2">
+                <Sparkles size={18} className="text-warning" />
+                AI Review Pipeline
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-4 pt-2 d-flex flex-column gap-3">
+              {aiTotal === 0 ? (
+                <p className="py-4 text-center small text-body-secondary mb-0">
+                  No AI-generated questions yet.
+                </p>
+              ) : (
+                <>
+                  <div className="d-flex align-items-baseline gap-2">
+                    <span className="display-6 fw-bold text-warning">
+                      {data.pendingAiQuestions}
+                    </span>
+                    <span className="small text-body-secondary">awaiting review</span>
+                  </div>
+                  <div className="d-flex flex-wrap gap-3 small text-body-secondary">
+                    <span className="d-inline-flex align-items-center gap-1 text-success">
+                      <ClipboardCheck size={15} />
+                      {data.aiApprovedTotal} approved
+                    </span>
+                    <span className="d-inline-flex align-items-center gap-1 text-danger">
+                      {data.aiRejectedTotal} rejected
+                    </span>
+                  </div>
+                </>
+              )}
+              <div className="mt-auto">
+                <Link href="/dashboard/teacher/questions/review">
+                  <Button variant="outline" size="sm">
+                    Open Review Queue <ArrowRight size={14} />
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="col-12 col-lg-4">
+          <Card className="h-100">
+            <CardHeader className="px-4 pt-4 pb-2">
+              <CardTitle className="d-flex align-items-center gap-2">
+                <Layers size={18} className="text-primary" />
+                Top Subject Banks
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-4 pt-2">
+              {data.subjects.length === 0 ? (
+                <p className="py-4 text-center small text-body-secondary mb-0">
+                  No questions in the bank yet.
+                </p>
+              ) : (
+                <div className="d-flex flex-column gap-3">
+                  {data.subjects.map((s, i) => {
+                    const widthPct = Math.max(
+                      6,
+                      Math.round((s.questionCount / (data.subjects[0]?.questionCount || 1)) * 100)
+                    );
+                    return (
+                      <div key={s.id}>
+                        <div className="d-flex justify-content-between align-items-center small mb-1">
+                          <span className="fw-medium text-truncate">
+                            <span className="text-body-secondary me-2">{i + 1}.</span>
+                            {s.name}
+                          </span>
+                          <span className="badge rounded-pill bg-body-tertiary text-body fw-semibold">
+                            {s.questionCount} Qs
+                          </span>
+                        </div>
+                        <div className="progress" style={{ height: 6 }}>
+                          <div
+                            className="progress-bar"
+                            style={{ width: `${widthPct}%`, backgroundColor: "#4f46e5" }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="col-12 col-lg-4">
+          <Card className="h-100">
+            <CardHeader className="px-4 pt-4 pb-2">
+              <CardTitle className="d-flex align-items-center gap-2">
+                <PenLine size={18} className="text-success" />
+                Grading Health
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-4 pt-2 d-flex flex-column gap-3">
+              <div className="d-flex align-items-baseline gap-2">
+                <span className="display-6 fw-bold text-body">
+                  {data.averagePercent !== null ? `${data.averagePercent}%` : "—"}
+                </span>
+                <span className="small text-body-secondary">school average</span>
+              </div>
+              <p className="small text-body-secondary mb-0">
+                {data.gradedSubmissions > 0
+                  ? `Calculated from ${data.gradedSubmissions} graded submission${data.gradedSubmissions === 1 ? "" : "s"}.`
+                  : "No graded submissions recorded yet."}
+              </p>
+              <div className="mt-auto d-flex flex-wrap gap-2">
+                <Link href="/dashboard/teacher/assignments">
+                  <Button variant="outline" size="sm">
+                    <ClipboardList size={14} />
+                    Assignments
+                  </Button>
+                </Link>
+                <Link href="/dashboard/admin/users">
+                  <Button variant="outline" size="sm">
+                    <Users size={14} />
+                    Staff
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Recent Activity Row */}
+      <div className="row g-3 g-lg-4">
+        <div className="col-12 col-lg-6">
+          <Card className="h-100">
+            <CardHeader className="px-4 pt-4 pb-2 d-flex flex-row align-items-center justify-content-between">
+              <CardTitle>Recent Assignments</CardTitle>
+              <Link href="/dashboard/teacher/assignments" className="small fw-semibold text-primary">
+                View all
+              </Link>
+            </CardHeader>
+            <CardContent className="px-4 pb-4 pt-2">
+              {data.assignments.length === 0 ? (
+                <p className="py-5 text-center small text-body-secondary mb-0">
+                  No assignments created yet.
+                </p>
+              ) : (
+                <div className="d-flex flex-column divide-y">
+                  {data.assignments.map((a) => {
+                    const pct =
+                      a.totalSubmissions > 0
+                        ? Math.round((a.submittedCount / a.totalSubmissions) * 100)
+                        : 0;
+                    return (
+                      <div
+                        key={a.id}
+                        className="saas-list-row d-flex align-items-center justify-content-between gap-3 border-bottom"
+                      >
+                        <div className="min-w-0">
+                          <div className="d-flex align-items-center gap-2 mb-1">
+                            <span className="fw-semibold small text-truncate text-body">
+                              {a.title}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className={STATUS_BADGE_CLASS[a.status] ?? ""}
+                            >
+                              {a.status}
+                            </Badge>
+                          </div>
+                          <p className="small text-body-secondary text-truncate mb-0">
+                            {a.className} &middot; {a.paperTitle}
+                          </p>
+                        </div>
+                        <div className="text-end flex-shrink-0">
+                          <div className="fw-bold small text-body">{pct}%</div>
+                          <div className="text-body-secondary" style={{ fontSize: 11 }}>
+                            submitted
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="col-12 col-lg-6">
+          <Card className="h-100">
+            <CardHeader className="px-4 pt-4 pb-2 d-flex flex-row align-items-center justify-content-between">
+              <CardTitle>Recent Papers</CardTitle>
+              <Link href="/dashboard/papers" className="small fw-semibold text-primary">
+                View all
+              </Link>
+            </CardHeader>
+            <CardContent className="px-4 pb-4 pt-2">
+              {data.recentPapers.length === 0 ? (
+                <p className="py-5 text-center small text-body-secondary mb-0">
+                  No papers yet — create the first one.
+                </p>
+              ) : (
+                <div className="d-flex flex-column">
+                  {data.recentPapers.map((p) => (
+                    <Link
+                      key={p.id}
+                      href={`/dashboard/papers/${p.id}`}
+                      className="saas-list-row d-flex align-items-center justify-content-between gap-3 border-bottom text-decoration-none"
+                    >
+                      <div className="min-w-0">
+                        <div className="d-flex align-items-center gap-2 mb-1">
+                          <span className="fw-semibold small text-truncate text-body">
+                            {p.title}
+                          </span>
                           <Badge
                             variant="outline"
-                            className={`shrink-0 text-[10px] ${STATUS_BADGE[p.status] ?? ""}`}
+                            className={STATUS_BADGE_CLASS[p.status] ?? ""}
                           >
                             {p.status}
                           </Badge>
                         </div>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {p.subjectName} · {p.creatorName ?? "—"} · {formatDateISO(p.createdAt)}
+                        <p className="small text-body-secondary text-truncate mb-0">
+                          {p.subjectName} &middot; {p.creatorName ?? "—"} &middot;{" "}
+                          {formatDateISO(p.createdAt)}
                         </p>
                       </div>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                      <ArrowRight size={16} className="text-body-secondary flex-shrink-0" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
-      {/* Management shortcuts */}
-      <Card className="border-border/50">
-        <CardHeader className="pb-2">
-          <CardTitle className="font-[Rasa] flex items-center gap-2 text-lg font-semibold">
-            <FolderTree className="h-4 w-4 text-muted-foreground" />
-            Manage Your School
+      {/* Quick Management Shortcuts */}
+      <Card>
+        <CardHeader className="px-4 pt-4 pb-2">
+          <CardTitle className="d-flex align-items-center gap-2">
+            <FolderTree size={18} className="text-primary" />
+            Quick Management
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="flex flex-wrap gap-3">
+        <CardContent className="px-4 pb-4 pt-2">
+          <div className="d-flex flex-wrap gap-2">
             {[
               { label: "Users & Staff", href: "/dashboard/admin/users", icon: Users },
-              { label: "Classes & Subjects", href: "/dashboard/taxonomy", icon: FolderTree },
-              // { label: "AI Generator", href: "/dashboard/admin/ai-generator", icon: Sparkles },
+              { label: "Classes & Sections", href: "/dashboard/admin/classes", icon: Building2 },
+              { label: "Curriculum", href: "/dashboard/taxonomy", icon: FolderTree },
               { label: "All Papers", href: "/dashboard/papers", icon: FileText },
               { label: "Question Bank", href: "/dashboard/questions", icon: HelpCircle },
             ].map((a) => (
               <Link key={a.href} href={a.href}>
-                <Button variant="outline" className="gap-2 font-[Nunito]">
-                  <a.icon className="h-4 w-4" />
+                <Button variant="outline" size="sm">
+                  <a.icon size={15} />
                   {a.label}
                 </Button>
               </Link>

@@ -120,103 +120,108 @@ export function AppConfigClient({ config }: { config: AppConfigView }) {
   }
 
   return (
-    <form onSubmit={save} className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-[Rasa] text-3xl font-bold tracking-tight">
-            App Configuration
-          </h1>
-          <p className="font-[Nunito] mt-1 text-sm text-muted-foreground">
-            Version gates and maintenance mode for the mobile app — checked on
-            every launch via{" "}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
-              GET /api/app/init
-            </code>
-            .
-          </p>
+    <form onSubmit={save} className="container-fluid px-0 d-flex flex-column gap-4" style={{ maxWidth: 960 }}>
+      <div className="card p-4">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="saas-icon-box"
+              style={{ backgroundColor: "rgba(79, 70, 229, 0.12)", color: "#4f46e5" }}
+            >
+              <Smartphone size={22} />
+            </div>
+            <div>
+              <h1 className="h4 fw-bold mb-1 text-body">App Configuration</h1>
+              <p className="small text-body-secondary mb-0">
+                Version gates and maintenance mode for the mobile app — checked on every launch via{" "}
+                <code className="bg-body-tertiary px-1 rounded small">GET /api/app/init</code>.
+              </p>
+            </div>
+          </div>
+          <Badge
+            variant={maintenanceMode ? "destructive" : "outline"}
+            className={
+              maintenanceMode
+                ? undefined
+                : "bg-success-subtle text-success-emphasis border-success-subtle"
+            }
+          >
+            {maintenanceMode ? "Maintenance ON" : "Live"}
+          </Badge>
         </div>
-        <Badge
-          variant={maintenanceMode ? "destructive" : "outline"}
-          className={
-            maintenanceMode
-              ? undefined
-              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-          }
-        >
-          {maintenanceMode ? "Maintenance ON" : "Live"}
-        </Badge>
       </div>
 
       {maintenanceMode && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3">
-          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-          <p className="font-[Nunito] text-sm text-amber-300">
-            Maintenance mode is ON — mobile users will see the Under
-            Maintenance screen and cannot use the app until you turn it off.
-          </p>
+        <div className="alert alert-warning d-flex align-items-start gap-2 mb-0 small">
+          <TriangleAlert size={16} className="mt-1 flex-shrink-0" />
+          <span>
+            Maintenance mode is ON — mobile users will see the Under Maintenance screen and cannot use the app until you turn it off.
+          </span>
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-border/50">
-          <CardHeader>
-            <CardTitle className="font-[Rasa] flex items-center gap-2 text-lg font-semibold">
-              <Smartphone className="h-4 w-4" /> Android
-            </CardTitle>
-            <CardDescription className="font-[Nunito] text-xs">
-              Build served to Android users from the Play Store.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <VersionField
-              id="android-version"
-              label="Version"
-              hint="Compared against the installed app version on launch."
-              value={androidVersion}
-              onChange={setAndroidVersion}
-            />
-            {switchRow(
-              "Compulsory update",
-              "Older builds must update before they can continue.",
-              androidCompulsory,
-              setAndroidCompulsory
-            )}
-          </CardContent>
-        </Card>
+      <div className="row g-3 g-lg-4">
+        <div className="col-12 col-lg-6">
+          <Card className="h-100">
+            <CardHeader>
+              <CardTitle className="d-flex align-items-center gap-2">
+                <Smartphone size={17} className="text-primary" /> Android
+              </CardTitle>
+              <CardDescription>
+                Build served to Android users from the Play Store.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="d-flex flex-column gap-3">
+              <VersionField
+                id="android-version"
+                label="Version"
+                hint="Compared against the installed app version on launch."
+                value={androidVersion}
+                onChange={setAndroidVersion}
+              />
+              {switchRow(
+                "Compulsory update",
+                "Older builds must update before they can continue.",
+                androidCompulsory,
+                setAndroidCompulsory
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
-        <Card className="border-border/50">
-          <CardHeader>
-            <CardTitle className="font-[Rasa] flex items-center gap-2 text-lg font-semibold">
-              <Smartphone className="h-4 w-4" /> iOS
-            </CardTitle>
-            <CardDescription className="font-[Nunito] text-xs">
-              Build served to iOS users from the App Store.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <VersionField
-              id="ios-version"
-              label="Version"
-              hint="Compared against the installed app version on launch."
-              value={iosVersion}
-              onChange={setIosVersion}
-            />
-            {switchRow(
-              "Compulsory update",
-              "Older builds must update before they can continue.",
-              iosCompulsory,
-              setIosCompulsory
-            )}
-          </CardContent>
-        </Card>
+        <div className="col-12 col-lg-6">
+          <Card className="h-100">
+            <CardHeader>
+              <CardTitle className="d-flex align-items-center gap-2">
+                <Smartphone size={17} className="text-primary" /> iOS
+              </CardTitle>
+              <CardDescription>
+                Build served to iOS users from the App Store.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="d-flex flex-column gap-3">
+              <VersionField
+                id="ios-version"
+                label="Version"
+                hint="Compared against the installed app version on launch."
+                value={iosVersion}
+                onChange={setIosVersion}
+              />
+              {switchRow(
+                "Compulsory update",
+                "Older builds must update before they can continue.",
+                iosCompulsory,
+                setIosCompulsory
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
-      <Card className="border-border/50">
+      <Card>
         <CardHeader>
-          <CardTitle className="font-[Rasa] text-lg font-semibold">
-            Maintenance mode
-          </CardTitle>
-          <CardDescription className="font-[Nunito] text-xs">
+          <CardTitle>Maintenance mode</CardTitle>
+          <CardDescription>
             Block the mobile app entirely while you fix or deploy something.
           </CardDescription>
         </CardHeader>
@@ -230,12 +235,9 @@ export function AppConfigClient({ config }: { config: AppConfigView }) {
         </CardContent>
       </Card>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-4">
-        <p className="font-[Nunito] text-xs text-muted-foreground">
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 border-top pt-3">
+        <p className="small text-body-secondary mb-0">
           Last updated{" "}
-          {/* Explicit locale + timeZone: `undefined` renders in the host's
-              locale, so the server emitted "Oct 7, 2026" and the browser
-              re-rendered "7 Oct 2026" — a hydration mismatch. */}
           <time dateTime={config.updatedAt}>
             {new Date(config.updatedAt).toLocaleString("en-US", {
               day: "2-digit",
@@ -246,7 +248,7 @@ export function AppConfigClient({ config }: { config: AppConfigView }) {
               hour12: true,
               timeZone: "UTC",
             })}
-          </time>
+          </time>{" "}
           UTC
         </p>
         <LoadingButton
@@ -254,9 +256,8 @@ export function AppConfigClient({ config }: { config: AppConfigView }) {
           loading={isPending}
           loadingText="Saving…"
           disabled={!versionsValid}
-          className="gap-1.5 font-[Nunito]"
         >
-          <Save className="h-4 w-4" />
+          <Save size={16} />
           Save changes
         </LoadingButton>
       </div>

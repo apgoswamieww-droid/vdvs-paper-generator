@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ThemeProvider as NextThemesProvider } from "next-themes";
+import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
 
 // Suppress React 19 false-positive development warning for next-themes inline FOUC script
 if (typeof console !== "undefined") {
@@ -17,10 +17,25 @@ if (typeof console !== "undefined") {
   };
 }
 
+function BootstrapThemeSync() {
+  const { resolvedTheme } = useTheme();
+
+  React.useEffect(() => {
+    const bsTheme = resolvedTheme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-bs-theme", bsTheme);
+  }, [resolvedTheme]);
+
+  return null;
+}
+
 export function ThemeProvider({
   children,
   ...props
 }: React.ComponentProps<typeof NextThemesProvider>) {
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+  return (
+    <NextThemesProvider {...props}>
+      <BootstrapThemeSync />
+      {children}
+    </NextThemesProvider>
+  );
 }
-

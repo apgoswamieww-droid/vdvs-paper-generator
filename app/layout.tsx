@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "bootstrap/dist/css/bootstrap.min.css";
 import "./globals.css";
 import { SessionProvider } from "@/components/auth/session-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
