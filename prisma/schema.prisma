@@ -194,6 +194,7 @@ model School {
   notifications Notification[]
   notificationPreferences NotificationPreference[]
   roles         SchoolRole[]
+  studyMaterials StudyMaterial[]
 
   @@map("schools")
 }
@@ -252,6 +253,7 @@ model User {
   // Profiles
   studentProfile StudentProfile?
   teacherProfile TeacherProfile?
+  uploadedMaterials StudyMaterial[]
 
   @@index([schoolId])
   @@index([classLevelId])
@@ -453,6 +455,7 @@ model ClassLevel {
   subjects    Subject[]
   students    User[]            @relation("ClassStudents")
   assignments PaperAssignment[]
+  studyMaterials StudyMaterial[]
 
   @@unique([schoolId, name])
   @@index([schoolId])
@@ -476,6 +479,7 @@ model Subject {
   questions Question[]
   papers    Paper[]
   teacherAssignments TeacherSubject[]
+  studyMaterials StudyMaterial[]
 
   @@unique([classLevelId, name, medium])
   @@index([schoolId])
@@ -511,6 +515,7 @@ model Chapter {
 
   topics    Topic[]
   questions Question[]
+  studyMaterials StudyMaterial[]
 
   @@unique([subjectId, name])
   @@index([subjectId])
@@ -939,4 +944,65 @@ model AppConfig {
   updatedAt               DateTime @updatedAt @map("updated_at")
 
   @@map("app_configs")
+}
+
+// ============================================================
+//  TEXTBOOK / STUDY MATERIAL RAG MODELS
+// ============================================================
+
+enum MaterialStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+model StudyMaterial {
+  id           String         @id @default(cuid())
+  title        String
+  medium       Medium         @default(ENGLISH)
+  fileName     String
+  mimeType     String
+  fileSize     Int
+  status       MaterialStatus @default(PROCESSING)
+  errorMessage String?
+  chunkCount   Int            @default(0)
+  totalPages   Int            @default(1)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  schoolId     String
+  school       School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classLevelId String
+  classLevel   ClassLevel @relation(fields: [classLevelId], references: [id], onDelete: Cascade)
+  subjectId    String
+  subject      Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  chapterId    String?
+  chapter      Chapter?   @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  uploadedById String?
+  uploadedBy   User?      @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  chunks MaterialChunk[]
+
+  @@index([schoolId])
+  @@index([schoolId, classLevelId, subjectId])
+  @@map("study_materials")
+}
+
+model MaterialChunk {
+  id            String   @id @default(cuid())
+  chunkIndex    Int
+  pageNumber    Int?
+  heading       String?
+  content       String   @db.Text
+  tokenEstimate Int      @default(0)
+  keywords      String[] @default([])
+  createdAt     DateTime @default(now())
+
+  materialId String
+  material   StudyMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  schoolId   String
+
+  @@index([materialId, chunkIndex])
+  @@index([schoolId, materialId])
+  @@map("material_chunks")
 }

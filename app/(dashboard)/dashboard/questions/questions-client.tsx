@@ -73,9 +73,9 @@ const IDLE_DATA: PaginatedResponse<QuestionListDTO> = {
 const DEFAULT_FILTERS: Filters = { page: 1, pageSize: 20 };
 
 const DIFFICULTY_STYLES: Record<string, string> = {
-  EASY: "bg-emerald-500/15 text-emerald-400",
-  MEDIUM: "bg-amber-500/15 text-amber-400",
-  HARD: "bg-red-500/15 text-red-400",
+  EASY: "bg-success-subtle text-success-emphasis border border-success-subtle",
+  MEDIUM: "bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+  HARD: "bg-danger-subtle text-danger-emphasis border border-danger-subtle",
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -294,19 +294,31 @@ export function QuestionsClient({
             <div className="line-clamp-2">
               <KaTeXRenderer text={q.questionText} />
             </div>
-            <div className="mt-1 flex flex-wrap gap-1">
+            <div className="mt-1 d-flex flex-wrap gap-1">
               {q.previousYearTag && (
-                <Badge variant="outline" className="text-[10px] border-primary/30 text-primary">
+                <Badge
+                  variant="outline"
+                  className="bg-primary-subtle text-primary-emphasis border-primary-subtle"
+                  style={{ fontSize: 10 }}
+                >
                   {q.previousYearTag}
                 </Badge>
               )}
               {q.createdByAi && (
-                <Badge variant="outline" className="text-[10px] border-fuchsia-500/40 text-fuchsia-400">
+                <Badge
+                  variant="outline"
+                  className="bg-info-subtle text-info-emphasis border-info-subtle"
+                  style={{ fontSize: 10 }}
+                >
                   AI
                 </Badge>
               )}
               {q.createdByAi && q.status === "PENDING" && (
-                <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-400">
+                <Badge
+                  variant="outline"
+                  className="bg-warning-subtle text-warning-emphasis border-warning-subtle"
+                  style={{ fontSize: 10 }}
+                >
                   Pending
                 </Badge>
               )}
@@ -321,14 +333,15 @@ export function QuestionsClient({
       cell: ({ row }) => {
         const q = row.original;
         return (
-          <div>
-            <Badge variant="secondary" className="text-[11px]">
+          <div className="d-flex flex-column align-items-start gap-1">
+            <Badge variant="secondary" style={{ fontSize: 11 }}>
               {MEDIUM_LABELS[q.medium] ?? q.medium}
             </Badge>
             {q.linked && (
               <Badge
                 variant="outline"
-                className="mt-1 block w-fit border-emerald-500/40 text-[10px] text-emerald-400"
+                className="bg-success-subtle text-success-emphasis border-success-subtle"
+                style={{ fontSize: 10 }}
               >
                 EN/GUJ Linked
               </Badge>
@@ -341,7 +354,11 @@ export function QuestionsClient({
       accessorKey: "questionType",
       header: ({ column }) => <DataTableColumnHeader column={column} title="Type" />,
       cell: ({ row }) => (
-        <Badge variant="secondary" className="text-[11px]">
+        <Badge
+          variant="outline"
+          className="bg-primary-subtle text-primary-emphasis border-primary-subtle"
+          style={{ fontSize: 11 }}
+        >
           {TYPE_LABELS[row.original.questionType] ?? row.original.questionType}
         </Badge>
       ),
@@ -352,11 +369,9 @@ export function QuestionsClient({
       cell: ({ row }) => {
         const q = row.original;
         return (
-          <span
-            className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${DIFFICULTY_STYLES[q.difficulty]}`}
-          >
+          <Badge variant="outline" className={DIFFICULTY_STYLES[q.difficulty]} style={{ fontSize: 11 }}>
             {q.difficulty[0] + q.difficulty.slice(1).toLowerCase()}
-          </span>
+          </Badge>
         );
       },
     },
@@ -405,71 +420,85 @@ export function QuestionsClient({
     },
     {
       id: "actions",
-      header: () => <div className="w-20 text-right">Actions</div>,
+      header: () => <div className="text-end">Actions</div>,
       cell: ({ row }) => {
         const q = row.original;
+        const btnStyle = { width: 30, height: 30 };
         return (
-          <div className="flex justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="d-flex justify-content-end align-items-center gap-1"
+            onClick={(e) => e.stopPropagation()}
+          >
             {canAssign(q) && (
               <Button
-                size="icon-xs"
-                variant="ghost"
+                size="icon-sm"
+                variant="outline"
+                style={btnStyle}
                 aria-label="Assign to a teacher"
                 title="Assign to a teacher for review"
                 onClick={() => {
                   setAssignTeacherId("");
                   setAssignTarget(q);
                 }}
-                className="text-muted-foreground hover:text-primary"
+                className="text-primary border-primary-subtle p-0"
               >
-                <UserCheck className="h-3 w-3" />
+                <UserCheck size={15} />
               </Button>
             )}
             {!q.linked && (
               <Button
-                size="icon-xs"
-                variant="ghost"
+                size="icon-sm"
+                variant="outline"
+                style={btnStyle}
                 aria-label="Add bilingual translation"
                 title="Add bilingual translation (other medium)"
                 onClick={() => {
                   router.push(`/dashboard/questions/new?link=${q.id}`);
                 }}
-                className="text-muted-foreground hover:text-primary"
+                className="text-info-emphasis p-0"
               >
-                <Languages className="h-3 w-3" />
+                <Languages size={15} />
               </Button>
             )}
             <Button
-              size="icon-xs"
-              variant="ghost"
+              size="icon-sm"
+              variant="outline"
+              style={btnStyle}
               aria-label="View question details"
+              title="View question details"
               onClick={() => {
                 setViewId(q.id);
                 setViewOpen(true);
               }}
+              className="text-body p-0"
             >
-              <Eye className="h-3 w-3" />
+              <Eye size={15} />
             </Button>
             <Button
-              size="icon-xs"
-              variant="ghost"
+              size="icon-sm"
+              variant="outline"
+              style={btnStyle}
               aria-label="Edit question"
+              title="Edit question"
               onClick={() => {
                 router.push(editHref(q.id));
               }}
+              className="text-body p-0"
             >
-              <Pencil className="h-3 w-3" />
+              <Pencil size={15} />
             </Button>
             <Button
-              size="icon-xs"
-              variant="ghost"
+              size="icon-sm"
+              variant="outline"
+              style={btnStyle}
               aria-label="Delete question"
+              title="Delete question"
               onClick={() => {
                 setDeleteTarget(q);
               }}
-              className="text-muted-foreground hover:text-destructive"
+              className="text-danger border-danger-subtle p-0"
             >
-              <Trash2 className="h-3 w-3" />
+              <Trash2 size={15} />
             </Button>
           </div>
         );

@@ -15,6 +15,7 @@ const ROLE_HOME: Record<Role, string> = {
 const STAFF_AREAS = [
   "/dashboard/papers",
   "/dashboard/questions",
+  "/dashboard/materials",
   "/dashboard/taxonomy",
   "/dashboard/settings",
 ];
@@ -125,7 +126,7 @@ export default auth((req) => {
 
 export const config = {
   matcher: [
-    // Match all paths except static files, PWA manifest/service-worker, and images
-    "/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
+    // Match all paths except static files, PWA manifest/service-worker, upload streams, and images
+    "/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|api/materials/upload|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };

@@ -118,17 +118,30 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  size,
   ...props
-}: React.ComponentProps<"div"> & { showCloseButton?: boolean }) {
+}: React.ComponentProps<"div"> & {
+  showCloseButton?: boolean;
+  size?: "sm" | "lg" | "xl";
+}) {
   const { open, setOpen } = React.useContext(DialogContext);
+  const inferredSize =
+    size ??
+    (className?.includes("modal-xl") || className?.includes("max-w-4xl") || className?.includes("max-w-5xl")
+      ? "xl"
+      : className?.includes("modal-lg") || className?.includes("max-w-2xl") || className?.includes("max-w-3xl")
+        ? "lg"
+        : undefined);
 
   return (
     <Modal
       show={open}
       onHide={() => setOpen(false)}
       centered
+      size={inferredSize}
+      scrollable
       data-slot="dialog-content"
-      contentClassName={cn("p-4 position-relative", className)}
+      contentClassName={cn("p-4 position-relative", className?.replace(/\bmodal-(sm|lg|xl)\b/g, ""))}
       {...(props as React.ComponentProps<typeof Modal>)}
     >
       {showCloseButton && (

@@ -4,6 +4,15 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["tesseract.js", "@prisma/client", "@sparticuz/chromium", "puppeteer-core"],
   outputFileTracingIncludes: {
     "/api/export-pdf": ["./node_modules/@sparticuz/chromium/**/*"],
+    "/api/materials/upload": [
+      "./tessdata/**/*",
+      "./node_modules/tesseract.js/src/**/*",
+      "./node_modules/bmp-js/**/*",
+      "./node_modules/wasm-feature-detect/**/*",
+      "./node_modules/tesseract.js-core/**/*",
+      "./node_modules/is-url/**/*",
+      "./node_modules/regenerator-runtime/**/*",
+    ],
     // Tesseract language data is read with runtime-built paths, so NFT cannot
     // trace it on its own. Ship it inside the OCR function to avoid a CDN
     // download on every request (the cause of FUNCTION_INVOCATION_TIMEOUT).

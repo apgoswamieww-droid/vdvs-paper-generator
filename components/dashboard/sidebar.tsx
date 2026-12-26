@@ -23,6 +23,7 @@ import {
   PenLine,
   Award,
   Sparkles,
+  BookOpen,
   Smartphone,
   ShieldCheck,
   Briefcase,
@@ -55,6 +56,7 @@ const TEACHER_ITEMS: ReadonlyArray<NavItem> = [
   { label: "Dashboard", href: "/dashboard/teacher", icon: LayoutDashboard },
   { label: "Papers", href: "/dashboard/papers", icon: FileText },
   { label: "Question Bank", href: "/dashboard/questions", icon: HelpCircle },
+  { label: "Textbooks & RAG", href: "/dashboard/materials", icon: BookOpen },
   { label: "Curriculum", href: "/dashboard/taxonomy", icon: FolderTree },
   { label: "Assignments", href: "/dashboard/teacher/assignments", icon: ClipboardList },
   { label: "Grading", href: "/dashboard/teacher/grading", icon: PenLine },
@@ -85,6 +87,7 @@ const SCHOOL_ADMIN_ITEMS: ReadonlyArray<NavItem> = [
   { label: "Review Questions", href: "/dashboard/teacher/questions/review", icon: ClipboardCheck },
   { label: "Papers", href: "/dashboard/papers", icon: FileText },
   { label: "Question Bank", href: "/dashboard/questions", icon: HelpCircle },
+  { label: "Textbooks & RAG", href: "/dashboard/materials", icon: BookOpen },
   { label: "Curriculum", href: "/dashboard/taxonomy", icon: FolderTree },
 ] as const;
 
